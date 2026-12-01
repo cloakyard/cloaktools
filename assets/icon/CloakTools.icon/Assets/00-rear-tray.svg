@@ -1,1 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><title>CloakTools — Recessed tray</title><path fill="#183D8F" d="M222 443H802Q858 443 864 499L870 544H154L160 499Q166 443 222 443Z"/></svg>
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 128 128">
+  <title>Rear tray</title>
+  <rect x="25" y="58" width="78" height="34" rx="6" fill="#2862DA" />
+</svg>

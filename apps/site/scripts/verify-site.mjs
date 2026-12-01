@@ -24,6 +24,7 @@ for (const page of pages) {
   for (const [, references] of html.matchAll(/aria-(?:labelledby|describedby)="([^"]+)"/g)) {
     for (const id of references.split(/\s+/)) assert.ok(ids(html).includes(id), `${page}: dangling ARIA reference ${id}`);
   }
+  assert.match(html, /<source media="\(prefers-color-scheme: dark\)" srcset="\/cloaktools-mark-dark\.svg"[^>]*>\s*<img[^>]+src="\/cloaktools-mark-light\.svg"/, `Responsive brand mark: ${page}`);
   assert.match(html, /aria-label="Primary navigation"/);
   assert.match(html, /aria-label="Footer navigation"/);
   assert.equal(html.match(/<footer\b[\s\S]*?<\/footer>/)[0].replace(/ aria-current="page"/g, ''), footer, `Shared footer: ${page}`);
@@ -50,6 +51,9 @@ for (const page of pages) {
   }
 }
 assert.match(read('404.html'), /name="robots" content="noindex"/);
-assert.match(read('index.html'), /<picture><source media="\(prefers-color-scheme: dark\)"/);
+assert.match(read('index.html'), /<source media="\(prefers-color-scheme: dark\)" srcset="\/images\/workbench-dark\.png"/);
+for (const name of ['cloaktools-mark.svg', 'cloaktools-mark-light.svg', 'cloaktools-mark-dark.svg', 'cloaktools-app-icon.svg']) {
+  assert.equal(read(name), readFileSync(resolve(root, 'assets/logo', name), 'utf8'), `Built logo differs from its master: ${name}`);
+}
 assert.match(read('index.html'), /<button class="air-artwork-replay"[^>]*aria-label="Replay CloakTools animation"/);
 console.log(`Verified ${pages.length} routes, ${linkCount} local links/assets/anchors, complete contents, shared shell, metadata and pinned Air hashes.`);

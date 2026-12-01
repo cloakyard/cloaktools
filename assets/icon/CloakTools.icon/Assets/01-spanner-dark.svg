@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 128 128">
+  <title>Spanner</title>
+  <g transform="rotate(-22 46 66)">
+    <path d="M36 21c-5.9 3.3-8.9 8.6-8.9 14.6 0 8 4 13.7 11.1 16.4v31h10.3V52c7.1-2.7 11.1-8.4 11.1-16.4 0-6-3-11.3-8.9-14.6v12l-7.3 4.2-7.4-4.2Z" fill="#A3BCDA" />
+  </g>
+</svg>

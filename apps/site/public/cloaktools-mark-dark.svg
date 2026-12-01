@@ -1,0 +1,82 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 128 128" role="img" aria-labelledby="name description">
+  <title id="name">CloakTools · Round</title>
+  <desc id="description">A steel wrench and amber driver slip into a frosted cobalt case with a single latch.</desc>
+  <defs>
+    <clipPath id="tile-clip">
+      <circle cx="64" cy="64" r="64" />
+    </clipPath>
+    <linearGradient id="glass-edge" x1="0.12" y1="0" x2="0.62" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="1" />
+      <stop offset="0.35" stop-color="#ffffff" stop-opacity="0.94" />
+      <stop offset="0.67" stop-color="#d7edef" stop-opacity="0.52" />
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.9" />
+    </linearGradient>
+    <filter id="shade" filterUnits="userSpaceOnUse" x="-50" y="-50" width="228" height="228" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="1.45" />
+    </filter>
+    <filter id="soft" filterUnits="userSpaceOnUse" x="-50" y="-50" width="228" height="228" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="2.9" />
+    </filter>
+    <linearGradient id="driver" x1="0.0" y1="0" x2="1" y2="0.5">
+      <stop offset="0" stop-color="#FFE2A1" stop-opacity="1" />
+      <stop offset="0.29" stop-color="#FFB957" stop-opacity="1" />
+      <stop offset="0.73" stop-color="#FFB957" stop-opacity="1" />
+      <stop offset="1" stop-color="#E69948" stop-opacity="1" />
+    </linearGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2="1" y2="0.7">
+      <stop offset="0" stop-color="#DAE7F6" stop-opacity="1" />
+      <stop offset="0.4" stop-color="#A3BCDA" stop-opacity="1" />
+      <stop offset="0.74" stop-color="#A3BCDA" stop-opacity="1" />
+      <stop offset="1" stop-color="#738CA8" stop-opacity="1" />
+    </linearGradient>
+    <linearGradient id="case" x1="0" y1="0" x2="0.6" y2="1">
+      <stop offset="0" stop-color="#427BE4" stop-opacity="1" />
+      <stop offset="0.76" stop-color="#427BE4" stop-opacity="1" />
+      <stop offset="1" stop-color="#2854AF" stop-opacity="1" />
+    </linearGradient>
+    <g id="pigment">
+      <rect x="25" y="58" width="78" height="34" rx="6" fill="url(#case)" />
+      <g transform="rotate(-22 46 66)">
+        <path d="M36 21c-5.9 3.3-8.9 8.6-8.9 14.6 0 8 4 13.7 11.1 16.4v31h10.3V52c7.1-2.7 11.1-8.4 11.1-16.4 0-6-3-11.3-8.9-14.6v12l-7.3 4.2-7.4-4.2Z" fill="url(#steel)" />
+      </g>
+      <g transform="rotate(23 80 65)">
+        <rect x="78.4" y="40" width="6.2" height="44" rx="1.8" fill="#6a859d" />
+        <path d="M73.3 24.5Q73.3 19 79 19H84Q89.6 19 89.6 24.5V40Q89.6 44.3 86.4 47.2L84.4 49.4H78.6L76.6 47.2Q73.3 44.3 73.3 40Z" fill="url(#driver)" />
+      </g>
+    </g>
+    <path id="pane" d="M25.5 61H102.5Q106 61 105.4 64.5L101.4 93.3Q100.4 100 93 100H35Q27.6 100 26.6 93.3L22.6 64.5Q22 61 25.5 61Z" />
+    <clipPath id="pane-clip">
+      <use href="#pane" />
+    </clipPath>
+    <linearGradient id="frost" x1="0" y1="0" x2=".28" y2="1">
+      <stop offset="0" stop-color="#8CC2FF" stop-opacity="0.58" />
+      <stop offset="0.25" stop-color="#8CC2FF" stop-opacity="0.34" />
+      <stop offset="0.52" stop-color="#427BE4" stop-opacity="1" />
+      <stop offset="0.7" stop-color="#427BE4" stop-opacity="1" />
+      <stop offset="1" stop-color="#92B8EF" stop-opacity="0.84" />
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#tile-clip)">
+    <g id="field">
+      <rect width="128" height="128" fill="#232830" class="air-icon-field" />
+      <circle cx="64" cy="64" r="64" class="air-icon-contour" fill="none" stroke="#363D48" stroke-width="1.65" />
+    </g>
+    <g id="motif">
+      <use href="#pigment" />
+      <g opacity=".2" transform="translate(0 1.7)" filter="url(#shade)">
+        <use href="#pane" fill="#35394c" />
+      </g>
+      <use href="#pane" fill="#427BE4" />
+      <g clip-path="url(#pane-clip)">
+        <g transform="translate(0.65 1.4)" opacity="0.94" filter="url(#soft)">
+          <use href="#pigment" />
+        </g>
+      </g>
+      <use href="#pane" fill="url(#frost)" />
+      <use href="#pane" fill="none" stroke="#5d79a9" stroke-opacity=".38" stroke-width="1.45" stroke-linejoin="round" />
+      <use href="#pane" fill="none" stroke="url(#glass-edge)" stroke-width=".87" stroke-linejoin="round" />
+      <rect x="59.6" y="62" width="8.8" height="12" rx="2.3" fill="#eef7fd" stroke="#7c9ab6" stroke-width=".75" />
+    </g>
+  </g>
+</svg>

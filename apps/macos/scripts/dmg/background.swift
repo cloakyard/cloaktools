@@ -64,7 +64,7 @@ let image = NSImage(size: NSSize(width: W, height: H), flipped: true) { _ in
     page.setFill()
     NSRect(x: 0, y: 0, width: W, height: H).fill()
 
-    // Keep the original mark, with the family's quiet single-colour wordmark.
+    // Draw the fixed light family mark alongside the single-colour wordmark.
     mark.draw(in: NSRect(x: 40, y: 28, width: 36, height: 36))
     text("Cloakyard", size: 18, weight: .medium, color: ink, x: 86, y: 46, tracking: -0.5)
     text("Apple silicon · macOS \(installer.minimumOS)+", size: 12, color: secondary,

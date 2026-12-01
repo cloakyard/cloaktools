@@ -1,33 +1,26 @@
 # CloakTools identity and captures
 
-The icon is an original cobalt tool case containing a beveled silver spanner and fluted amber screwdriver, on an ice-colored ground. A recessed rear tray, raised front rim, darker case return and brushed latch give the silhouette depth. Bold filled shapes and a distinct palette follow Cloakyard's app family without reusing a sibling's pictogram.
+A silver spanner and an amber screwdriver sit in a frosted cobalt tool case. The case uses `#2862DA` in light appearance and `#427BE4` in dark appearance, against Air’s cool gray and graphite surfaces.
 
-## Canonical native source
+## Product marks
 
-`icon/CloakTools.icon` is an editable Icon Composer document: eleven full-canvas 1024 × 1024 SVG layers in three independently shaded depth groups, native background fill, material/shadow configuration, and dark fill specializations. Front-to-back, the groups contain the case/rim/latch, the tools and their facets, and the recessed tray. The artwork is not pre-masked or baked into a rounded PNG. Xcode compiles it directly as the `CloakTools` app icon. macOS supplies its mask, material and lighting.
+`icon/CloakTools.icon` is the editable macOS 27 Icon Composer document. Its three depth groups hold the rear tray, both tools, and the case and latch. Xcode supplies the platform mask and compiles the layered icon and ICNS fallback directly into the application.
+
+`logo/cloaktools-app-icon.svg` is the square vector version. `logo/cloaktools-mark.svg` is the circular, appearance-aware web mark. The website header uses the matching `-light.svg` and `-dark.svg` circular assets in a picture element to respond to live appearance changes.
+
+From the repository root, regenerate the native previews, About assets, sidebar artwork and website copies with:
 
 ```sh
 swift scripts/make-app-icon.swift
+apps/macos/scripts/export-sidebar-icon.sh assets/icon/CloakTools.icon
 node scripts/sync-brand.mjs
 ```
 
-Run from the repository root. The first command uses Xcode's `ictool` to produce Default, Dark, Clear Light/Dark and Tinted Light/Dark appearance previews, small-size previews and the app's About image set. Native icon compilation does not require manually rerunning the preview generator. The second derives the circular web SVG from every group's paths in back-to-front paint order and copies the native default PNG for web metadata. Site `predev` and `prebuild` run this synchronization automatically. Neither command reads a sibling repository.
-
-- `icon/Previews`: native exports, including 16/32/64/128 pt legibility checks.
-- `logo/cloaktools-mark.svg`: derived circular family web mark.
-- `screenshots`: actual app and local-browser captures. Older MVP 0 captures remain historical evidence.
-
-The [November 17 icon verification](../docs/air/ICON-2026-11-17.md) records the layered refinement, before/after comparison, appearance exports, native build and website regression coverage.
-
-## Reference study
-
-Read-only references were CloakDrop's teal drop/shield with directional arrow, and CloakRoll's ivory landscape with purple mountains and an apricot sun. Their editable SVG layers, Icon Composer documents, native preview generators, app integration and separate circular website adaptations informed this implementation. CloakRoll's native appearance export pipeline was adapted here. No reference repository was modified.
-
-Apple's [Icon Composer guidance](https://developer.apple.com/icon-composer/) and [app icon guidance](https://developer.apple.com/design/human-interface-guidelines/app-icons/) informed the native layering and appearance treatment. The web mark is intentionally flatter than the rendered macOS icon, matching the family websites.
+The exporter writes Default, Dark, Clear and Tinted previews into `icon/Previews` plus small sizes and the About catalog. Website development and production builds copy the circular and square web masters, the native PNG fallback, screenshots and social card. The installer background uses the fixed light family mark from its own source directory.
 
 ## Website captures and social card
 
-`screenshots/new-files-light.png` and `screenshots/new-files-dark.png` show the actual 0.6.0 (26) New Files window, captured on November 17 at 1100 × 850 points (2200 × 1700 pixels). Creation, saved templates, file sets, folder presets and text tools fit in one view. Capture the window with macOS's native window capture, without the pointer, shadow or capture-tool badge; do not add arrows or annotations. Restore the original system appearance afterward. Asset sync copies this pair to `apps/site/public/images/new-files-{light,dark}.png`; the root README uses the same canonical captures. See the [capture verification](../docs/air/NEW-FILES-2026-11-17.md).
+`screenshots/workbench-light.png` and `screenshots/workbench-dark.png` are 2000 × 1400 captures of the real Finder Tools window. They show the 44-point sidebar mark, tool search and Settings. The site build copies them into `apps/site/public/images/`, and the root README uses the same pair.
 
 The older `roadmap-{light,dark}.png` Conversions captures remain historical evidence for the November 16 native audit. They are no longer website inputs. Other dated screenshots referenced by verification documents also remain intact.
 
