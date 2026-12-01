@@ -25,6 +25,8 @@ for (const page of pages) {
     for (const id of references.split(/\s+/)) assert.ok(ids(html).includes(id), `${page}: dangling ARIA reference ${id}`);
   }
   assert.match(html, /<source media="\(prefers-color-scheme: dark\)" srcset="\/cloaktools-mark-dark\.svg"[^>]*>\s*<img[^>]+src="\/cloaktools-mark-light\.svg"/, `Responsive brand mark: ${page}`);
+  assert.match(html, /<link rel="icon" href="\/cloaktools-favicon\.png" type="image\/png" sizes="180x180"/, `Circular fallback favicon: ${page}`);
+  assert.match(html, /<link rel="apple-touch-icon" href="\/cloaktools\.png"/, `Square touch icon: ${page}`);
   assert.match(html, /aria-label="Primary navigation"/);
   assert.match(html, /aria-label="Footer navigation"/);
   assert.equal(html.match(/<footer\b[\s\S]*?<\/footer>/)[0].replace(/ aria-current="page"/g, ''), footer, `Shared footer: ${page}`);

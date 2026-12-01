@@ -13,10 +13,11 @@ From the repository root, regenerate the native previews, About assets, sidebar 
 ```sh
 swift scripts/make-app-icon.swift
 apps/macos/scripts/export-sidebar-icon.sh assets/icon/CloakTools.icon
+node scripts/render-web-icons.mjs
 node scripts/sync-brand.mjs
 ```
 
-The exporter writes Default, Dark, Clear and Tinted previews into `icon/Previews` plus small sizes and the About catalog. Website development and production builds copy the circular and square web masters, the native PNG fallback, screenshots and social card. The installer background uses the fixed light family mark from its own source directory.
+The exporter writes Default, Dark, Clear and Tinted previews into `icon/Previews` plus small sizes and the About catalog. The web icon renderer uses the same Chrome and `PUPPETEER_MODULE` settings as the social renderer. It exports a transparent 180 px circular favicon and an opaque 512 px square for home-screen bookmarks to `apps/site/public`. Website development and production builds copy the editable web masters, screenshots and social card. The installer background uses the fixed light family mark from its own source directory.
 
 ## Website captures and social card
 
