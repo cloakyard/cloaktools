@@ -4,7 +4,7 @@ This guide follows the public 0.7.0 beta Workbench. Commands run from the reposi
 
 **Small tasks. Less friction.** A native macOS toolkit in the Cloakyard family.
 
-Canonical website: [tools.cloakyard.com](https://tools.cloakyard.com). The [source repository](https://github.com/cloakyard/cloaktools) is available; the [public beta](https://github.com/cloakyard/cloaktools/releases/tag/v0.7.0-beta.20261124.3) includes the installer and checksums.
+Canonical website: [tools.cloakyard.com](https://tools.cloakyard.com). The [source repository](https://github.com/cloakyard/cloaktools) is available; the [public beta](https://github.com/cloakyard/cloaktools/releases/tag/v0.7.0-beta.20261201.1) includes the installer and checksums.
 
 ![CloakTools first-run tool choice](../assets/screenshots/tools-welcome-light.png)
 

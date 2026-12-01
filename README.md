@@ -23,7 +23,7 @@
 
 A native macOS toolkit for creating files, preparing copies and opening links in the right app. Everyday tools are included; Developer Tools is an optional first-run choice. The SwiftUI app is separate from its Air website. The capture above shows Finder Tools in the Workbench, with separate native Settings.
 
-The [public beta](https://github.com/cloakyard/cloaktools/releases/tag/v0.7.0-beta.20261124.3) is **0.7.0, build 20261124.3**. Download the DMG from the release page or check for updates in About. See [release instructions](docs/RELEASE.md) for the signing boundary and [the usage guide](docs/USAGE.md) for every implemented workflow.
+The [public beta](https://github.com/cloakyard/cloaktools/releases/tag/v0.7.0-beta.20261201.1) is **0.7.0, build 20261201.1**. Download the DMG from the release page or check for updates in About. See [release instructions](docs/RELEASE.md) for the signing boundary and [the usage guide](docs/USAGE.md) for every implemented workflow.
 
 ## Features
 
@@ -59,7 +59,7 @@ No accounts, analytics, cloud processing, link prefetch or browsing-history pers
 
 ## Getting started
 
-Download the [beta DMG](https://github.com/cloakyard/cloaktools/releases/download/v0.7.0-beta.20261124.3/CloakTools-v0.7.0-beta.20261124.3.dmg) for **macOS 27 or later on Apple silicon**. Drag CloakTools to Applications. To build from source, install Xcode 27, CMake and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+Download the [beta DMG](https://github.com/cloakyard/cloaktools/releases/download/v0.7.0-beta.20261201.1/CloakTools-v0.7.0-beta.20261201.1.dmg) for **macOS 27 or later on Apple silicon**. Drag CloakTools to Applications. To build from source, install Xcode 27, CMake and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 
 ```sh
 brew install xcodegen cmake

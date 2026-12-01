@@ -10,6 +10,22 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         <language>en</language>
         <item>
             <title>0.7.0</title>
+            <pubDate>Tue, 01 Dec 2026 22:13:39 +0530</pubDate>
+            <sparkle:version>20261201.1</sparkle:version>
+            <sparkle:shortVersionString>0.7.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[# CloakTools 0.7.0 beta (build 20261201.1)
+
+CloakTools has a new layered blue toolbox icon for macOS 27. The website uses its circular counterpart, and the installer uses the same family artwork. In the disk image, the folded page with a question mark opens the installation guide.
+
+There is also something to discover in Settings → About. Click the toolbox five times to reveal the family’s Matrix rain. Click the header to dismiss it. With Reduce Motion on, the rain appears as a still image.
+
+To update an existing installation, open **Settings → About → Check for Updates…**. For a first installation, download **CloakTools-v0.7.0-beta.20261201.1.dmg** and drag CloakTools to Applications. This beta requires Apple silicon and macOS 27 or later. It is ad hoc signed and unnotarized. The attached **SHA256SUMS.txt** covers the DMG and the signed Sparkle update ZIP. [Apple’s guidance for opening apps](https://support.apple.com/en-us/102445)
+]]></description>
+            <enclosure url="https://github.com/cloakyard/cloaktools/releases/download/v0.7.0-beta.20261201.1/CloakTools-20261201.1.zip" length="91508886" type="application/octet-stream" sparkle:edSignature="2xy7HrPIU6vgoe3MTeVOya6e8YnOvS/lirScKxeNp1rFZZPHUkz6RauBHg3D9QyciEPGzXIKyC1tnfvGPPsSAQ=="/>
+        </item>
+        <item>
+            <title>0.7.0</title>
             <pubDate>Tue, 24 Nov 2026 16:38:46 +0530</pubDate>
             <sparkle:version>20261124.3</sparkle:version>
             <sparkle:shortVersionString>0.7.0</sparkle:shortVersionString>
@@ -43,6 +59,6 @@ The release candidate passed 252 core tests and 41 hosted app tests on macOS 27.
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: 2xHu4CHen7Z3QyNixrVa6eZmEFUnoT74DKWAY460isaZiGx4yHl5x8v4KY7nVV9HfxoGTSGzzL3AlP8L7J1IBA==
-length: 3673
+edSignature: BfEt5R/HgkEm2vuTCwU4pRFjX/8GFZwSMbYVyIKHlrJ33O3GF0QJ5ZFMqhtS7LoiPyF0wOc3Np7rJL8AQEyVAw==
+length: 5345
 -->

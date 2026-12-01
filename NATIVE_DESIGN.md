@@ -154,6 +154,10 @@ Shortcuts uses one concise General section. This ad-hoc build explains why execu
 
 Shared dialog subtitles wrap without a two-line cap. Launcher buttons retain their width and expose the tool purpose as an accessibility hint. Light/dark and increased-contrast/reduced-transparency layouts were inspected; keyboard focus visibly reaches the launcher and Space/Return/Escape can open, preview and cancel an image-fit operation. Reduce Motion navigation was exercised. All temporary system preferences were restored. VoiceOver was enabled and restored, but spoken output/cursor behavior could not be verified in this session; comprehensive assistive-technology and minimum-size/localization acceptance remain open. See [audit evidence](docs/verification/ROADMAP-IMPLEMENTATION.md).
 
+## About artwork
+
+The About header uses the appearance-matched toolbox from Icon Composer. Five presses on the icon reveal the same Matrix rain as CloakDrop and CloakRoll. Clicking the header dismisses it. Leaving About clears the click count. Reduce Motion holds a single still frame. The app draws the rain only while the effect is visible. [Light and dark review](docs/verification/images/2026-12-01-about-matrix.png)
+
 ## Family support
 
 About → Learn more includes a native `Link` labelled Buy me a coffee with the `cup.and.saucer` SF Symbol. `AppLinks.support` owns the family Ko-fi destination. It opens only after an explicit click; no support widget or background request is added.
