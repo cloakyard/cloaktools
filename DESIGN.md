@@ -1449,3 +1449,18 @@ The social card uses the unchanged Air template and settled landing artwork; con
 The surface ledger and dated acceptance evidence are `docs/air/surfaces.json` and `docs/air/AUDIT-2026-11-17.md`. Static checking complements browser inspection; neither certifies native accessibility or signed runtime behavior.
 
 Long contents lists (more than eight sections) start collapsed below 60rem, before article parsing, to put the first useful section on screen. The same native Air disclosure remains available; with JavaScript disabled the full list is open and usable. Resizing never resets a user’s disclosure choice. This is content-driven initial state, not a new control treatment. Legal copy uses flowing paragraphs, and horizontally scrollable command examples are keyboard-focusable regions.
+
+## Finder installer artwork
+
+The installer has a single light Air canvas, system typography, a family wordmark
+and a neutral arrow connecting the app and Applications. Finder supplies both
+draggable items and their labels. The Install Guide is a real text file with a
+custom folded-paper icon. A graphite question mark printed on the light sheet
+identifies it as a help document. Keep the guide legible beside the app at Finder’s 96 pt size and
+in a 32 px preview.
+
+The standalone sources live in `apps/macos/scripts/dmg/`. The background renderer
+reads `installer.json` for the product name, website and minimum macOS version.
+The guide helper attaches `install-guide.svg` to the staged text file before the
+disk image is built. Inspect a mounted read-only DMG with its actual Finder
+items and confirm the guide contents and Applications alias.
