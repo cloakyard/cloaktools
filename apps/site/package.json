@@ -18,13 +18,18 @@
     "test:air-links": "node ../../scripts/test-air-links.mjs"
   },
   "dependencies": {
-    "astro": "7.4.13",
-    "@astrojs/sitemap": "3.7.6"
+    "astro": "7.4.14",
+    "@astrojs/sitemap": "3.7.7"
+  },
+  "overrides": {
+    "miniflare": {
+      "ws": "8.23.1"
+    }
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
     "typescript": "6.0.3",
-    "wrangler": "4.167.0"
+    "wrangler": "4.170.0"
   },
   "engines": {
     "node": ">=26.0.0"
