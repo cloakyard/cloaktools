@@ -1,10 +1,12 @@
-# Three samples in the cobalt case
+# Three samples on a glass work tray
 
-The landing case uses the steel wrench, amber screwdriver, tapered front and single latch from the official CloakTools mark. A crop of the directory’s glass cutout supplies the surface texture. The three folded samples fan between the tools. Further down, a Rust file opens from a template, a smaller photo sits beside its source, and a link follows a rule to its browser. All three examples are inert. The Finder Tools illustration remains the real light/dark app capture.
+Three working samples fan out on a shallow frosted tray. Cobalt engraving identifies a folded code template. A small landscape slide appears beside its smaller copy, and a routing arrow connects a sample URL to its destination. The Finder chapters follow the three operations individually. The Finder Tools screenshot shows the actual application.
 
-[Official mark, opening and three Finder examples in both themes](evidence/glass-story-2026-12-03/official-mark-and-workflows.webp)
+The gallery shows the opening in motion, the settled tray and the three task results in light and dark. [Rendered Finder task sequence](evidence/glass-story-2026-12-03/task-objects-and-results.webp)
 
 ## Rendered checks
+
+At 1024×768, 84.3–99.4% of the artwork pixels were neutral across the opening and chapter illustrations in both engines and both themes. The measurement compares the visible illustration with its hidden backdrop and counts sRGB channel spreads of at most 28 levels.
 
 Chromium and WebKit rendered the production page at 320×568, 768×1024, 1024×768 and 1440×900 in light and dark. At 1280×900, production CSS produced distinct start, intermediate and complete poses for all three destinations. Moving back through a chapter restored its intermediate pose. All results stayed visible with reduced motion, Save-Data, a 2 GiB device profile or an unavailable Intersection Observer. Chromium also rendered the stills in forced colours.
 

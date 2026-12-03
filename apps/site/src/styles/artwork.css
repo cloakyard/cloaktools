@@ -1,18 +1,15 @@
-/* The canonical directory cutout and three etched objects belong to this illustration. */
+/* The shallow glass tray supports the three Finder samples. */
 :root { --tools-pigment: light-dark(#2862da, #427be4); }
 .tools-material { position: absolute; overflow: hidden; pointer-events: none; }
-.etch-create { color: #285b9e; }
-.etch-image { color: #805829; }
-.etch-link { color: #7353a1; }
 .tools-artwork { height: 250px; position: relative; margin-top: var(--air-space-8); overflow: clip; }
 .tools-scene { position: absolute; width: 468px; height: 216px; left: 50%; top: 50%; transform: translate(-50%,-50%) scale(var(--tools-scale,1)); }
-.case-hardware { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.case-hardware, .tool-paper, .action-study { filter: drop-shadow(0 5px 4px color-mix(in srgb, var(--air-paper-ink) 16%, transparent)); }
-.tool-paper { position: absolute; width: 78px; height: 100px; top: 36px; }
+.glass-tray { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.glass-tray, .tool-paper, .action-study { filter: drop-shadow(0 5px 4px color-mix(in srgb, var(--air-paper-ink) 16%, transparent)); }
+.tool-paper { position: absolute; width: 113px; height: 114px; top: 34px; }
 .tool-paper svg { display: block; width: 100%; height: 100%; }
-.paper-create { left: 112px; transform: translateY(9px) rotate(-7deg); }
-.paper-image { left: 195px; transform: translateY(-3px); }
-.paper-link { left: 278px; transform: translateY(9px) rotate(7deg); }
+.paper-create { left: 52px; transform: translateY(9px) rotate(-7deg); }
+.paper-image { left: 180px; transform: translateY(-3px); }
+.paper-link { left: 305px; transform: translateY(9px) rotate(7deg); }
 .action-study { display: block; width: min(100%, 18.5rem); height: auto; margin: var(--air-space-24) auto 0; overflow: visible; }
 .action-sample { view-timeline: --tool-action block; }
 @container (max-width: 48rem) {
@@ -22,7 +19,7 @@
 @container (max-width: 24rem) { .tools-scene { --tools-scale: .73; } }
 @media (max-height: 500px) and (orientation: landscape) { .tools-artwork { height: 148px; } .tools-scene { --tools-scale: .62; } }
 @media (forced-colors: active) {
-  .case-hardware, .tool-paper svg, .action-study, .tools-material { forced-color-adjust: none; }
+  .glass-tray, .tool-paper svg, .action-study, .tools-material { forced-color-adjust: none; }
 }
 @media screen and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   @supports ((animation-timeline: view()) and (animation-range: entry)) {

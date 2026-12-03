@@ -1,18 +1,17 @@
 ---
-import CaseHardware from './CaseHardware.astro';
+import GlassTray from './GlassTray.astro';
 import GlassSamples from './GlassSamples.astro';
 const samples = ['create', 'image', 'link'];
 ---
 <GlassSamples />
 <div class="tools-artwork air-artwork">
   <div class="tools-scene" aria-hidden="true">
-    <CaseHardware />
+    <GlassTray />
     {samples.map(sample => (
       <div class={`tool-paper paper-${sample}`}>
-        <svg viewBox="0 0 87 111" width="87" height="111"><use href={`#tool-sample-${sample}`}/></svg>
+        <svg viewBox="0 0 110 111" width="110" height="111"><use href={`#tool-sample-${sample}`} width="110" height="111"/></svg>
       </div>
     ))}
-    <CaseHardware face />
   </div>
   <button class="air-artwork-replay" type="button" aria-label="Replay CloakTools animation" hidden />
 </div>

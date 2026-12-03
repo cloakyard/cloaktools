@@ -10,7 +10,7 @@ A static Astro website for the native Mac toolkit. Cloudflare Workers serves it 
 
 ## Features
 
-Home, Install, Privacy, Support, Source, License and a custom 404 page share Air navigation, typography and footers. Reading pages have native contents disclosures. The landing page has actual light/dark app captures and a replayable glass tool case based on the app mark. The three Finder chapters show their final outcomes with scripts or motion disabled.
+Home, Install, Privacy, Support, Source, License and a custom 404 page share Air navigation, typography and footers. Reading pages have native contents disclosures. The landing page has actual light/dark app captures and a replayable glass tray with three working file examples. The three Finder chapters show their final outcomes with scripts or motion disabled.
 
 ## Privacy
 
