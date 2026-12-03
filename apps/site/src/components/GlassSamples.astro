@@ -1,0 +1,64 @@
+<svg class="tools-material" xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" focusable="false">
+  <defs>
+    <!-- Keep the directory folder's source alpha, frost and bevel when applying the case's pigment. -->
+    <filter id="tools-case-pigment" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values=".2126 .7152 .0722 0 0 .2126 .7152 .0722 0 0 .2126 .7152 .0722 0 0 0 0 0 0 1"/>
+      <feComponentTransfer result="engraving">
+        <feFuncR type="table" tableValues="0 .08 .14 .2 .27 .34 .41 .5 .575 .74 .985"/>
+        <feFuncG type="table" tableValues="0 .08 .14 .2 .27 .34 .41 .5 .575 .74 .985"/>
+        <feFuncB type="table" tableValues="0 .08 .14 .2 .27 .34 .41 .5 .575 .74 .985"/>
+      </feComponentTransfer>
+      <feFlood flood-color="var(--tools-pigment)" result="pigment"/>
+      <feBlend in="engraving" in2="pigment" mode="hard-light"/><feComposite in2="SourceAlpha" operator="in"/>
+    </filter>
+    <linearGradient id="sample-rim" x1="0" x2=".85" y2="1">
+      <stop stop-color="#fcfeff"/><stop offset=".18" stop-color="#a2bcd7"/><stop offset=".46" stop-color="#f6fbff"/><stop offset=".77" stop-color="#7794b3"/><stop offset="1" stop-color="#dce9f1"/>
+    </linearGradient>
+    <linearGradient id="sample-ice" x1=".05" x2=".84" y2=".94">
+      <stop stop-color="#e7eff8"/><stop offset=".22" stop-color="#d1dae3"/><stop offset=".54" stop-color="#f2f5f7"/><stop offset=".87" stop-color="#d6e2eb"/><stop offset="1" stop-color="#acc4d9"/>
+    </linearGradient>
+    <linearGradient id="sample-fold" x1="0" x2=".7" y2="1">
+      <stop stop-color="#f8fbff"/><stop offset=".43" stop-color="#cfd7dd"/><stop offset=".80" stop-color="#91a8bd"/><stop offset="1" stop-color="#d9e6ec"/>
+    </linearGradient>
+    <pattern id="sample-grain" width="8" height="7" patternUnits="userSpaceOnUse">
+      <path d="m1 1 .6-.2m3 3 .8-.2m3 2 .4-.1" stroke="white" stroke-opacity=".46" stroke-width=".65" stroke-linecap="round"/>
+      <path d="m1.5 5 .6-.2m5-4 .5-.15" stroke="#72808b" stroke-opacity=".4" stroke-width=".5"/>
+    </pattern>
+    <!-- The tools, tapered lip and single keeper follow the official steel-and-amber case. -->
+    <path id="case-lip" d="M25.5 61H102.5Q106 61 105.4 64.5L101.4 93.3Q100.4 100 93 100H35Q27.6 100 26.6 93.3L22.6 64.5Q22 61 25.5 61Z"/>
+    <clipPath id="case-opening"><use href="#case-lip"/></clipPath>
+    <linearGradient id="case-surface" x2=".3" y2="1">
+      <stop stop-color="#adccff"/><stop offset=".18" stop-color="#6297ea"/><stop offset=".55" stop-color="var(--tools-pigment)"/><stop offset=".83" stop-color="var(--tools-pigment)"/><stop offset="1" stop-color="#b2cdf7"/>
+    </linearGradient>
+    <linearGradient id="case-driver" x2="1" y2=".5"><stop stop-color="#ffd68b"/><stop offset=".29" stop-color="#f5a33d"/><stop offset=".73" stop-color="#f5a33d"/><stop offset="1" stop-color="#cc8739"/></linearGradient>
+    <linearGradient id="case-steel" x2="1" y2=".7"><stop stop-color="#dae7f6"/><stop offset=".4" stop-color="#8ea8c8"/><stop offset=".74" stop-color="#8ea8c8"/><stop offset="1" stop-color="#738ca8"/></linearGradient>
+    <symbol id="case-latch" viewBox="0 0 14 19"><rect x="1" y="1" width="12" height="16" rx="3" fill="url(#case-steel)" stroke="#6585a5"/><path d="M3.3 9V4.4q0-1 1.5-1h5m-5 10h4" fill="none" stroke="#edf7ff" stroke-width="1.3" stroke-linecap="round"/></symbol>
+    <symbol id="tool-blank" viewBox="0 0 87 111">
+      <g filter="url(#tools-case-pigment)">
+        <path d="M9 5h49q2 0 4 2l18 19q3 3 3 7v70q0 6-6 6H11q-7 0-7-7V12q0-7 5-7Z" fill="#8796a6" opacity=".88"/>
+        <path d="M9 2h48q3 0 5 3l17 18q2 2 2 6v72q0 5-6 5H9q-6 0-6-6V9q0-7 6-7Z" fill="url(#sample-rim)"/>
+        <path d="M10 5h46l20 23v72q0 2-3 2H10q-3 0-3-3V10q0-5 3-5Z" fill="url(#sample-ice)" stroke="#c6d7e1" stroke-width="1"/>
+        <path d="M10 5h46l20 23v72q0 2-3 2H10q-3 0-3-3V10q0-5 3-5Z" fill="url(#sample-grain)" opacity=".65"/>
+        <path d="M55 5v16q0 8 8 9l14 1-2-6Z" fill="#a8b6c1" opacity=".8"/>
+        <path d="m56 4 1 16q0 5 7 5l13 2Z" fill="url(#sample-fold)" stroke="#f1f6f8"/>
+        <path d="M5 33V10q0-6 7-6h31m3 0h6" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M9 104h61m10-45v33" fill="none" stroke="#e9f5fb" stroke-width="1.5" stroke-linecap="round"/>
+      </g>
+    </symbol>
+    <g id="etch-code" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m31 41-11 11 11 11m22-22 11 11-11 11m-8-26-7 29"/></g>
+    <g id="etch-photo"><rect x="19" y="36" width="45" height="35" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="51" cy="45" r="4" fill="currentColor"/><path d="m21 63 14-16 12 13 6-6 10 10v4H21Z" fill="currentColor" opacity=".86"/></g>
+    <g id="etch-link" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m37 58 13-14m-13 2 4-5q5-6 11-1t1 11l-5 5m-1 2-4 5q-6 6-11 1t-1-11l5-5"/></g>
+    {[
+      { id: 'create', glyph: 'code', label: 'hello.rs' },
+      { id: 'image', glyph: 'photo', label: 'photo.png' },
+      { id: 'link', glyph: 'link', label: 'https://' },
+    ].map(({ id, glyph, label }) => (
+      <symbol id={`tool-sample-${id}`} viewBox="0 0 87 111">
+        <use href="#tool-blank" width="87" height="111"/>
+        <use href={`#etch-${glyph}`} color="#eef7ff" transform="translate(0 1.35)" opacity=".9"/>
+        <use href={`#etch-${glyph}`} class={`etch-${id}`}/>
+        <text x="43" y="86" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#1b304d">{label}</text>
+      </symbol>
+    ))}
+  </defs>
+</svg>

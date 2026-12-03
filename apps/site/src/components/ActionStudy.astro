@@ -1,0 +1,44 @@
+---
+interface Props { action: 'create' | 'image' | 'link' }
+const { action } = Astro.props;
+const titles = {
+  create: 'A Rust source file unfolds from a reusable template.',
+  image: 'A smaller copy of the sample photo sits beside its preserved original.',
+  link: 'A sample link follows one matching rule to its chosen browser.',
+};
+---
+<div class="action-sample">
+  <svg class="action-study" viewBox="0 0 245 136" role="img" aria-label={titles[action]} focusable="false">
+    {action === 'create' && <>
+      <g transform="translate(15 23) rotate(-7 36 45)">
+        <use href="#tool-blank" width="68" height="87"/>
+        <path d="M13 26h27m-27 8h36m-36 8h27m-27 8h30" fill="none" stroke="#476998" opacity=".8" stroke-width="1.8" stroke-linecap="round"/>
+        <text x="33" y="68" text-anchor="middle" fill="#254a76" font-size="7.6" font-family="ui-monospace,monospace">Template</text>
+      </g>
+      <path d="M92 68h36m-7-5 7 5-7 5" fill="none" stroke="var(--air-ink-muted)" stroke-width="1.3" stroke-linecap="round"/>
+      <g class="sample-result template-result"><use href="#tool-sample-create" x="141" y="9" width="89" height="114"/></g>
+    </>}
+    {action === 'image' && <>
+      <g transform="rotate(-5 65 68)"><use href="#tool-sample-image" x="17" y="9" width="88" height="114"/></g>
+      <path d="M115 68h24m-6-5 7 5-7 5" fill="none" stroke="var(--air-ink-muted)" stroke-width="1.3" stroke-linecap="round"/>
+      <g class="sample-result image-result"><g transform="rotate(7 189 76)"><use href="#tool-sample-image" x="159" y="35" width="64" height="82"/></g></g>
+    </>}
+    {action === 'link' && <>
+      <g transform="rotate(-5 51 70)"><use href="#tool-sample-link" x="12" y="18" width="75" height="96"/></g>
+      <use href="#case-latch" x="107" y="53" width="10" height="14"/>
+      <path d="M90 68h13l4-6m11-3h19m-6-5 7 5-7 5" fill="none" stroke="var(--air-ink-muted)" stroke-width="1.3" stroke-linecap="round"/>
+      <g class="sample-result rule-result">
+        <g filter="url(#tools-case-pigment)">
+          <rect x="146" y="30" width="85" height="74" rx="8" fill="#a4b6c9"/>
+          <rect x="144" y="26" width="85" height="75" rx="8" fill="url(#sample-rim)"/>
+          <rect x="148" y="30" width="77" height="66" rx="5" fill="url(#sample-ice)"/>
+          <rect x="148" y="30" width="77" height="66" rx="5" fill="url(#sample-grain)" opacity=".64"/>
+          <path d="M150 44h73" stroke="#8ba2b3"/><g fill="#8ca1b6"><circle cx="155" cy="37" r="1.6"/><circle cx="161" cy="37" r="1.6"/><circle cx="167" cy="37" r="1.6"/></g>
+          <path d="M146 44v-9q0-7 8-7h40" fill="none" stroke="white" stroke-width="1.9" stroke-linecap="round"/>
+        </g>
+        <circle cx="186" cy="69" r="15" fill="none" stroke="#6a5991" stroke-width="1.8"/>
+        <path d="m193 61-5 11-10 6 5-12Z" fill="#795699" stroke="#f1e4ff" stroke-width=".8"/>
+      </g>
+    </>}
+  </svg>
+</div>

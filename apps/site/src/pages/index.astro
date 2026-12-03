@@ -2,6 +2,7 @@
 import "../../../../docs/air/landing-reveal.css";
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
+import ActionStudy from '../components/ActionStudy.astro';
 import ToolArtwork from '../components/ToolArtwork.astro';
 ---
 <Base>
@@ -18,9 +19,9 @@ import ToolArtwork from '../components/ToolArtwork.astro';
       <div class="section-intro" data-air-reveal=""><span class="air-reveal-veil" aria-hidden="true"></span><p class="eyebrow">A little help, close at hand</p><h2 id="product-title">Make something.<br/>Keep moving.</h2><p>Start a file from Finder, keep your own templates close, turn an image into a ready-to-use copy, or give a link the right place to open. Small actions with familiar Mac controls.</p></div>
       <figure class="product-preview" data-air-reveal=""><span class="air-reveal-veil" aria-hidden="true"></span><picture><source media="(prefers-color-scheme: dark)" srcset="/images/workbench-dark.png"/><img src="/images/workbench-light.png" width="2000" height="1400" loading="lazy" decoding="async" alt="Finder Tools grouped by what is selected: folders, files or an image. Actions include comparing folders, collecting copies and reading a QR code."/></picture><figcaption>Finder Tools in the public beta, with actions grouped by what you select.</figcaption></figure>
       <div class="features">
-        <article data-air-reveal=""><span class="air-reveal-veil" aria-hidden="true"></span><p class="eyebrow">A fresh start</p><h3>A new file, right here.</h3><p>Create text, Markdown and PDF files. Keep templates and folder presets close, or save what you copied. Create or read a QR code, clean up text or collect notes into a Markdown digest. Optional Developer Tools adds JSON, Base64, sample files and 13 programming languages.</p></article>
-        <article data-air-reveal=""><span class="air-reveal-veil" aria-hidden="true"></span><p class="eyebrow">Ready to use</p><h3>A copy of its own.</h3><p>Fit an image within a size and dimension limit, export video or audio, or save a reviewed file list. Reuse your usual export settings. Image conversion and PDF tools stay close when needed. Preview each action and keep your originals untouched.</p></article>
-        <article data-air-reveal=""><span class="air-reveal-veil" aria-hidden="true"></span><p class="eyebrow">The right destination</p><h3>A choice for every link.</h3><p>Pin your browsers and mail apps, choose a fallback, or make a rule for recurring links. Test the match privately before opening anything. Set up web and email handling separately, and restore your previous apps when you choose.</p></article>
+        <article data-air-reveal=""><span class="air-reveal-veil" aria-hidden="true"></span><p class="eyebrow">A fresh start</p><h3>A new file, right here.</h3><p>Create text, Markdown and PDF files. Keep templates and folder presets close, or save what you copied. Create or read a QR code, clean up text or collect notes into a Markdown digest. Optional Developer Tools adds JSON, Base64, sample files and 13 programming languages.</p><ActionStudy action="create"/></article>
+        <article data-air-reveal=""><span class="air-reveal-veil" aria-hidden="true"></span><p class="eyebrow">Ready to use</p><h3>A copy of its own.</h3><p>Fit an image within a size and dimension limit, export video or audio, or save a reviewed file list. Reuse your usual export settings. Image conversion and PDF tools stay close when needed. Preview each action and keep your originals untouched.</p><ActionStudy action="image"/></article>
+        <article data-air-reveal=""><span class="air-reveal-veil" aria-hidden="true"></span><p class="eyebrow">The right destination</p><h3>A choice for every link.</h3><p>Pin your browsers and mail apps, choose a fallback, or make a rule for recurring links. Test the match privately before opening anything. Set up web and email handling separately, and restore your previous apps when you choose.</p><ActionStudy action="link"/></article>
       </div>
     </section>
     <section id="provenance" class="section frame" tabindex="-1" aria-labelledby="craft-title">
@@ -42,5 +43,5 @@ import ToolArtwork from '../components/ToolArtwork.astro';
 <script>
   import { mountLandingReveals } from "../../../../docs/air/landing-reveal.mjs";
   const main = document.getElementById("main");
-  if (main) mountLandingReveals(main);
+  if (main) mountLandingReveals(main, { followReadingLine: true });
 </script>

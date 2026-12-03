@@ -10,7 +10,7 @@ A static Astro website for the native Mac toolkit. Cloudflare Workers serves it 
 
 ## Features
 
-Home, Install, Privacy, Support, Source, License and a custom 404 page share Air navigation, typography and footers. Reading pages have native contents disclosures. The landing page has actual light/dark app captures and a finite, replayable document animation with a complete static fallback.
+Home, Install, Privacy, Support, Source, License and a custom 404 page share Air navigation, typography and footers. Reading pages have native contents disclosures. The landing page has actual light/dark app captures and a replayable glass tool case based on the app mark. The three Finder chapters show their final outcomes with scripts or motion disabled.
 
 ## Privacy
 
@@ -42,7 +42,7 @@ The unused-code audit is `npx --yes knip@6.50.0` from this directory. Its explic
 
 ## Design and assets
 
-[DESIGN.md](DESIGN.md) contains the full Air 1.8.8 contract and product appendix. `src/styles/air.css` is unchanged upstream CSS; `global.css` holds product composition and `artwork.css` isolates decorative paper/native-capture exceptions. [Bundle provenance](../../docs/air/bundle.json) pins upstream files by SHA-256. Neither build nor runtime reads sibling repositories.
+[DESIGN.md](DESIGN.md) contains the full Air 1.8.9 contract and product appendix. `src/styles/air.css` is unchanged upstream CSS; `global.css` holds product composition and `artwork.css` isolates decorative glass artwork and native captures. [Bundle provenance](../../docs/air/bundle.json) pins upstream files by SHA-256. Neither build nor runtime reads sibling repositories.
 
 `npm run sync:assets` copies the square and circular SVG masters, product captures and OG card. The circular PNG favicon and square home-screen bookmark are generated from those SVGs with `node ../../scripts/render-web-icons.mjs`. See [asset sources](../../assets/README.md) and [social regeneration](../../docs/air/social-previews.md). Product-specific social content is in [artwork/social.json](../../artwork/social.json). Build first, render with `node ../../docs/air/render-social.mjs`, then rebuild and verify. The renderer requires an explicitly installed `puppeteer-core` or `PUPPETEER_MODULE` path and Chrome; these are authoring tools, not website dependencies. Automated browser tools must follow their host’s browser-use rules.
 
