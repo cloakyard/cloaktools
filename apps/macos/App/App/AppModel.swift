@@ -352,6 +352,11 @@ final class AppModel {
             let review = ComparisonReview(first, second)
             showReview(.compare, task: review.task) { ComparisonReviewView(review: review, close: $0) }
             return
+        case let .smartRename(files):
+            guard hasRoomForOperation() else { return }
+            let review = SmartRenameReview(files)
+            showReview(.smartRename, task: review.task) { close in SmartRenameView(review: review, close: close) }
+            return
         case let .collect(files):
             collectForSharing(files)
             return
@@ -410,6 +415,14 @@ final class AppModel {
         } else {
             display(MediaOperation(sourceURL: input, revealOutput: preferences.revealConvertedFile))
         }
+    }
+    func chooseSmartRenameFiles() {
+        let panel = NSOpenPanel()
+        panel.title = "Smart Rename"
+        panel.prompt = "Review Files"
+        panel.message = "Choose up to 32 files to rename in their current folders."
+        panel.allowsMultipleSelection = true
+        if panel.runModal() == .OK { present(.smartRename(files: panel.urls)) }
     }
     func chooseCopyFiles() {
         let panel = NSOpenPanel(); panel.title = "Copy names and paths"; panel.prompt = "Choose Items"

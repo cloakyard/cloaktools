@@ -83,6 +83,7 @@ private struct WorkbenchCommands: Commands {
             Divider()
             Menu("Finder Tools") {
                 Button("Reuse Folder Structure…", action: model.chooseStructure)
+                Button("Smart Rename…", action: model.chooseSmartRenameFiles)
                 Button("Collect Copies for Sharing…") { model.collectForSharing([]) }
                 Button("Compare Two Folders…", action: model.chooseComparison)
             }
@@ -192,6 +193,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { @MainActor in
             if let url = await chooseFinderItem(urls, heading: "Which image contains the QR code?") { AppModel.shared.presentQRReader(image: url) }
         }
+    }
+    @objc func smartRename(_ board: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString>) {
+        let files = selectedURLs(board)
+        guard (1...SmartRenameFile.maximumFiles).contains(files.count) else {
+            error.pointee = SmartRenameError.selection.localizedDescription as NSString
+            return
+        }
+        AppModel.shared.present(.smartRename(files: files))
     }
     @objc func collectCopies(_ board: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString>) {
         let urls = selectedURLs(board)

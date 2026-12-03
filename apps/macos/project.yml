@@ -118,6 +118,13 @@ targets:
             NSRequiredContext:
               NSApplicationIdentifier: com.apple.finder
           - NSMenuItem:
+              default: Smart Rename with CloakTools
+            NSMessage: smartRename
+            NSPortName: CloakTools
+            NSSendFileTypes: [public.data]
+            NSRequiredContext:
+              NSApplicationIdentifier: com.apple.finder
+          - NSMenuItem:
               default: Optimize Media with CloakTools
             NSMessage: optimizeMedia
             NSPortName: CloakTools

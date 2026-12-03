@@ -47,6 +47,7 @@ public enum FinderIntent: Equatable, Sendable {
     case fit(image: URL)
     case structure(folder: URL)
     case collect(files: [URL])
+    case smartRename(files: [URL])
     case compare(first: URL, second: URL?)
     public var url: URL {
         var parts = URLComponents()
@@ -56,6 +57,8 @@ public enum FinderIntent: Equatable, Sendable {
             parts.host = "fit"; parts.queryItems = [.init(name: "path", value: image.path)]
         case let .structure(folder):
             parts.host = "structure"; parts.queryItems = [.init(name: "path", value: folder.path)]
+        case let .smartRename(files):
+            parts.host = "smart-rename"; parts.queryItems = files.map { .init(name: "path", value: $0.path) }
         case let .collect(files):
             parts.host = "collect"; parts.queryItems = files.map { .init(name: "path", value: $0.path) }
         case let .compare(first, second):
@@ -81,11 +84,12 @@ public enum FinderIntent: Equatable, Sendable {
         guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: false), parts.scheme == "cloaktools-action",
               parts.user == nil, parts.password == nil, parts.port == nil, parts.path.isEmpty, parts.fragment == nil,
               url.absoluteString.utf8.count <= 131_072, let items = parts.queryItems else { throw ToolError.invalidRequest }
-        if parts.host == "assemble" || parts.host == "copy" || parts.host == "collect" || parts.host == "compare" {
+        if ["assemble", "copy", "collect", "compare", "smart-rename"].contains(parts.host) {
             let count: ClosedRange<Int>
             switch parts.host {
             case "compare": count = 1...2
             case "assemble": count = 1...PDFAssembly.maximumFiles
+            case "smart-rename": count = 1...SmartRenameFile.maximumFiles
             case "collect": count = 1...SharingCollection.maximumFiles
             default: count = 1...CopySelection.maximumItems
             }
@@ -96,6 +100,9 @@ public enum FinderIntent: Equatable, Sendable {
                 let second = files.dropFirst().first
                 guard files[0].standardizedFileURL != second?.standardizedFileURL else { throw ToolError.invalidRequest }
                 self = .compare(first: files[0], second: second)
+            case "smart-rename":
+                guard Set(files.map(\.standardizedFileURL)).count == files.count else { throw ToolError.invalidRequest }
+                self = .smartRename(files: files)
             case "collect": self = .collect(files: files)
             case "assemble": self = .assemble(files: files)
             default: self = .copy(files: files)

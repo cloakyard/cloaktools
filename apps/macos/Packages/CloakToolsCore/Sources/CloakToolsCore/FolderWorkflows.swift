@@ -308,6 +308,9 @@ extension FinderIntent {
         if files.count == 1, ImageConversion.inputExtensions.contains(files[0].pathExtension.lowercased()) {
             actions.append(("Make It Fit…", .fit(image: files[0])))
         }
+        if files.count <= SmartRenameFile.maximumFiles, files.allSatisfy({ !$0.lastPathComponent.hasPrefix(".") }) {
+            actions.append(("Smart Rename…", .smartRename(files: files)))
+        }
         actions.append(("Collect Copies for Sharing…", .collect(files: files)))
         return actions
     }

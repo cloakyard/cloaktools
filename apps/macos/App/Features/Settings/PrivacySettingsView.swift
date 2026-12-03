@@ -62,6 +62,7 @@ struct PrivacySettingsView: View {
                 """)
             }
             policySection("Finder Tools") {
+                Text("Smart Rename uses the on-device Apple Intelligence model. Filenames, naming instructions, image previews and text excerpts stay in the current review. Confirming Rename changes the selected names in their folders.")
                 Text("Folder comparison reads both selected trees, including hidden files. Sharing collections keep paths in memory while open. Saved copies can retain personal metadata. Saving a folder structure as a file set stores the selected relative folder names in your Library.")
             }
             policySection("Links and Permissions") {

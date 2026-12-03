@@ -209,6 +209,14 @@ The source build offers these workflows in **Finder Tools**, the **File** menu a
 
 Folder outputs use an available numbered name if the requested name already exists.
 
+### Smart Rename with Apple Intelligence
+
+In the development build, select 1–32 regular files in the **CloakTools Files** workspace and right-click **Smart Rename…**. In other accessible folders use **Services → Smart Rename with CloakTools**. You can also choose files from **Finder Tools → Smart Rename** in the app.
+
+Choose **Suggest Names** to use Apple Intelligence on this Mac. You can enter a naming style such as “short names with hyphens.” The model uses the filename and, when available, a small image preview, an excerpt of text, or first-page PDF text. Other formats use the filename. If Apple Intelligence is off or its model is unavailable, the review explains why and supports manual edits.
+
+Review the proposed names, edit any stem, and uncheck files to skip. Conflicting suggestions receive numbers during preview. **Rename** changes the checked files in place and keeps their extensions. A changed source or an occupied name gets a row-level error. Completed moves stay marked, so you can correct the remaining names and retry. Closing before Rename discards the draft.
+
 ## Related file sets and folder templates
 
 Choose **File → New File Set… (⇧⌘N)**, or **Files & Templates → Create a folder with a set of files**. Select a parent destination, then edit the new folder name and its contents. Notes, Python, Rust and C++ starting points are available; add any built-in type or saved UTF-8 template. These are file collections, without generated build systems or installed dependencies.

@@ -230,6 +230,7 @@ struct WorkbenchView: View {
         if navigation.drafts[tool] != nil { navigation.show(tool); return }
         switch tool {
         case .structure: model.chooseStructure()
+        case .smartRename: model.chooseSmartRenameFiles()
         case .collect: model.collectForSharing([])
         case .compare: model.chooseComparison()
         case .newFile: model.chooseCreationFolder()

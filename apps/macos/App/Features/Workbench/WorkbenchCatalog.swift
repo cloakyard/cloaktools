@@ -31,7 +31,7 @@ enum WorkbenchCategory: String, CaseIterable, Identifiable {
         switch self {
         case .finder: [
             .init(title: "Select a folder", tools: [.structure, .compare]),
-            .init(title: "Select files", tools: [.collect, .copy]),
+            .init(title: "Select files", tools: [.smartRename, .collect, .copy]),
             .init(title: "Select an image", tools: [.fit, .readQR])
         ]
         case .files: [
@@ -73,6 +73,7 @@ enum WorkbenchTool: String, CaseIterable, Identifiable {
     case pdf = "Combine files into a PDF"
     case fileList = "Export a file list"
     case structure = "Reuse a folder structure"
+    case smartRename = "Smart Rename"
     case collect = "Collect copies for sharing"
     case compare = "Compare two folders"
     case fileSet = "Create a folder with a set of files"
@@ -109,6 +110,7 @@ enum WorkbenchTool: String, CaseIterable, Identifiable {
         case .pdf: "Arrange documents and images in reading order."
         case .fileList: "Save names, sizes and other details as CSV or Markdown."
         case .structure: "Choose subfolders to recreate empty or save as a file set."
+        case .smartRename: "Suggest names for selected files with Apple Intelligence."
         case .collect: "Gather files from different locations and review the copy names."
         case .compare: "Find missing or changed files in a working folder and its backup."
         case .fileSet: "Review the folder tree and files before creating them together."
@@ -145,6 +147,7 @@ enum WorkbenchTool: String, CaseIterable, Identifiable {
         case .pdf: "doc.on.doc"
         case .fileList: "list.bullet.rectangle"
         case .structure: "folder.badge.plus"
+        case .smartRename: "character.cursor.ibeam"
         case .collect: "tray.and.arrow.down"
         case .compare: "arrow.left.arrow.right"
         case .fileSet, .savedSets: "folder.badge.plus"

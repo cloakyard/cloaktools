@@ -92,6 +92,7 @@ struct SettingsView: View {
                 LabeledContent("Optimize Media with CloakTools", value: "Select media files")
                 LabeledContent("Make It Fit with CloakTools", value: "Select a photo")
                 LabeledContent("Read QR Code from Image with CloakTools", value: "Select a still image")
+                LabeledContent("Smart Rename with CloakTools", value: "Select files")
                 LabeledContent("Collect Copies for Sharing with CloakTools", value: "Select files")
             } header: { Text("Finder Services") } footer: {
                 Text("In other folders, select items and open Finder’s Services menu. Enable missing actions in System Settings → Keyboard → Keyboard Shortcuts → Services.")
