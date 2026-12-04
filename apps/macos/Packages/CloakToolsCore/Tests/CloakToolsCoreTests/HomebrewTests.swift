@@ -77,3 +77,11 @@ import Testing
     #expect(catalog.matching("same", kind: .cask) == [cask])
     #expect(catalog.matching("legacy", kind: .formula).isEmpty)
 }
+
+@Test func officialTapSearchResultUsesTheExactInstalledIdentityForRemoval() throws {
+    let installed = try #require(BrewPackageID(name: "example", kind: .cask))
+    let catalog = try BrewCatalog(formulae: "", casks: "homebrew/cask/example\ncustom/tap/example", installed: [installed])
+    let matches = catalog.matching("example")
+    #expect(matches.filter { $0.isInstalled(in: catalog.installed) } == [installed])
+    #expect(matches.contains { $0.name == "custom/tap/example" })
+}

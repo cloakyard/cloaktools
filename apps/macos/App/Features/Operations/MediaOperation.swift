@@ -23,6 +23,7 @@ final class MediaOperation: Identifiable {
     let revealOutput: Bool
     var source: PreparedMedia?
     var player: AVPlayer?
+    private(set) var initialPreset = MediaExportPreset.video720
     var preset: MediaExportPreset = .video720
     var recipe: ExportRecipe?
     var compatibilityError: String? {
@@ -50,6 +51,7 @@ final class MediaOperation: Identifiable {
         self.recipe = recipe
         let requestedPreset: MediaExportPreset?
         if case let .media(value) = recipe?.options { requestedPreset = value; preset = value } else { requestedPreset = nil }
+        initialPreset = requestedPreset ?? .video720
         let stem = sourceURL.deletingPathExtension().lastPathComponent + " export"
         name = (try? SafeOutput.validate(stem: stem)) != nil ? stem : "Media export"
         destination = sourceURL.deletingLastPathComponent()
@@ -60,7 +62,8 @@ final class MediaOperation: Identifiable {
             do {
                 let prepared = try await worker.value
                 if worker.isCancelled { throw CancellationError() }
-                source = prepared; preset = requestedPreset ?? prepared.presets.first ?? .audio
+                source = prepared; initialPreset = requestedPreset ?? prepared.presets.first ?? .audio
+                preset = initialPreset
                 player = AVPlayer(playerItem: AVPlayerItem(asset: MediaExport.localAsset(prepared.playbackURL)))
                 player?.allowsExternalPlayback = false
                 onPrepared?(prepared.hasVideo)

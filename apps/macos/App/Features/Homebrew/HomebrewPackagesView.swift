@@ -5,6 +5,8 @@ struct HomebrewPackagesView: View {
     let model: HomebrewModel
     @Binding var query: String
     @Binding var kind: BrewPackageKind?
+    let searchRequest: Int
+    @FocusState private var searchFocused: Bool
     @State private var visibleCount = 50
     @State private var removing: BrewPackageID?
     @State private var inspecting: BrewPackageID?
@@ -31,13 +33,23 @@ struct HomebrewPackagesView: View {
             HStack(spacing: 8) {
                 WorkbenchSearchField(query: $query, prompt: "Search Homebrew packages")
                     .fixedSize(horizontal: false, vertical: true)
+                    .focused($searchFocused)
                 packageTypeFilter
             }
             if let activity = model.activity { OperationFeedback(activity: activity.label) }
             if let notice = model.packageNotice {
                 Label(notice, systemImage: "info.circle").font(.callout)
             }
-            if model.errorTitle != nil { HomebrewFailureView(model: model) }
+            if let failure = model.packageFailure {
+                HomebrewFailureView(failure: failure)
+                if model.catalogNeedsReload {
+                    if model.catalog != nil {
+                        Text("Showing the last package list. Retry to verify what’s installed.")
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
+                    Button("Retry") { perform(.packages) }.disabled(model.activity != nil)
+                }
+            }
             if let catalog = model.catalog, let matches {
                 results(matches, installed: catalog.installed)
                     .id(kind)
@@ -46,9 +58,10 @@ struct HomebrewPackagesView: View {
             }
         }
         .padding(20)
+        .onChange(of: searchRequest) { searchFocused = true }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("Refresh Catalog", systemImage: "arrow.clockwise") { perform(.check) }
+                Button("Refresh Catalog", systemImage: "arrow.clockwise") { perform(.refreshCatalog) }
                     .help("Refresh the Homebrew catalog and installed packages")
                     .disabled(model.activity != nil)
             }
@@ -59,8 +72,8 @@ struct HomebrewPackagesView: View {
         .onAppear { if model.activity == nil { perform(.packages) } }
         .onChange(of: model.activity) { loadIfNeeded() }
         .sheet(item: $inspecting) { package in
-            let installed = model.catalog?.installed.contains(package) == true
-            BrewPackageDetailsView(model: model, package: package) { inspecting = nil }
+            let installed = model.catalog.map { package.isInstalled(in: $0.installed) } ?? false
+            BrewPackageDetailsView(model: model, package: package, offersInstall: true) { inspecting = nil }
                 .frame(width: 460, height: package.kind == .formula && installed ? 350 : 270)
         }
         .alert("Uninstall \(removing?.name ?? "")?", isPresented: Binding(
@@ -98,7 +111,7 @@ struct HomebrewPackagesView: View {
             List {
                 if searching {
                     ForEach(matches.prefix(visibleCount)) { package in
-                        row(package, installed: installed.contains(package))
+                        row(package, installed: package.isInstalled(in: installed))
                     }
                     if matches.count > visibleCount {
                         Button("Show More") { visibleCount += 50 }
@@ -179,12 +192,12 @@ struct HomebrewPackagesView: View {
                 .foregroundStyle(.secondary)
                 .help("Uninstall " + package.name + "…")
                 .accessibilityLabel("Uninstall \(package.name) \(package.kind.rawValue)")
-                .disabled(model.activity != nil)
+                .disabled(!model.canChangePackages)
             } else {
                 Button("Install") { perform(.install(package)) }
                     .buttonStyle(.bordered).buttonBorderShape(.capsule)
                     .accessibilityLabel("Install \(package.name) \(package.kind.rawValue)")
-                    .disabled(model.activity != nil)
+                    .disabled(!model.canChangePackages)
             }
         }
         .padding(.vertical, 4)
@@ -192,7 +205,7 @@ struct HomebrewPackagesView: View {
     }
 
     private func loadIfNeeded() {
-        if model.activity == nil && model.catalog == nil && model.errorTitle == nil { perform(.packages) }
+        if model.activity == nil && model.catalogNeedsReload && model.packageFailure == nil { perform(.packages) }
     }
 
     private func perform(_ action: HomebrewModel.Action) {
@@ -262,16 +275,20 @@ extension BrewPackageID {
 }
 
 struct HomebrewFailureView: View {
-    let model: HomebrewModel
+    let failure: HomebrewModel.Failure
 
     var body: some View {
-        OperationFeedback(error: model.errorTitle)
+        OperationFeedback(error: failure.title)
         DisclosureGroup("Homebrew details") {
             ScrollView {
-                Text(model.errorDetail).font(.callout.monospaced()).textSelection(.enabled)
+                Text(failure.detail).font(.callout.monospaced()).textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(maxHeight: 110)
         }
     }
+}
+
+extension FocusedValues {
+    @Entry var packageBrowser: HomebrewBrowserState?
 }

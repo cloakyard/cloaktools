@@ -21,7 +21,7 @@ struct BrewCleanupReview: Identifiable {
 @MainActor @Observable
 final class HomebrewModel {
     enum Action: Equatable {
-        case load, check, upgrade, preview, clean, packages, storage, advisories
+        case load, check, upgrade, preview, clean, packages, refreshCatalog, storage, advisories
         case install(BrewPackageID), uninstall(BrewPackageID)
         case upgradePackage(BrewPackageID), previewDependencies, removeDependencies
         case service(BrewServiceAction, BrewPackageID)
@@ -35,7 +35,7 @@ final class HomebrewModel {
             case .importBrewfile, .exportBrewfile, .restore: .brewfile
             case .service: .services
             case .storage, .advisories: .reports
-            case .packages, .install, .uninstall: .packages
+            case .packages, .refreshCatalog, .install, .uninstall: .packages
             }
         }
 
@@ -56,6 +56,7 @@ final class HomebrewModel {
             case .preview: "Estimating cleanup…"
             case .clean: "Cleaning up…"
             case .packages: "Reading the package catalog…"
+            case .refreshCatalog: "Refreshing the Homebrew catalog…"
             case .install(let package): "Installing \(package.name)…"
             case .uninstall(let package): "Uninstalling \(package.name)…"
             }
@@ -74,13 +75,20 @@ final class HomebrewModel {
             case .load: "Couldn’t read the package list."
             case .check: "Couldn’t check for updates."
             case .upgrade: "Homebrew couldn’t finish updating. If a package needs administrator approval, run brew upgrade in Terminal."
-            case .packages: "Couldn’t read the package catalog. Try Refresh Catalog again."
+            case .packages: "Couldn’t read the package catalog."
+            case .refreshCatalog: "Couldn’t refresh the Homebrew catalog."
             case .install(let package): "Couldn’t install \(package.name)."
             case .uninstall(let package): "Couldn’t uninstall \(package.name)."
             case .preview: "Couldn’t preview cleanup."
             case .clean: "Homebrew couldn’t finish cleanup. Preview again to see what remains."
             }
         }
+    }
+
+    struct Failure {
+        let action: Action
+        let detail: String
+        var title: String { action.failure }
     }
 
     private let locate: () -> URL?
@@ -92,8 +100,16 @@ final class HomebrewModel {
     private(set) var updates: BrewUpdates?
     private(set) var didUpgrade = false
     private(set) var checked: Date?
-    private(set) var errorTitle: String?
-    private(set) var errorDetail = ""
+    private(set) var maintenanceFailure: Failure?
+    private(set) var packageFailure: Failure?
+    private(set) var catalogNeedsReload = true
+
+    var canChangePackages: Bool { activity == nil && !catalogNeedsReload && catalog != nil }
+
+    func canInstall(_ package: BrewPackageID) -> Bool {
+        guard canChangePackages, let catalog else { return false }
+        return catalog.contains(package) && !package.isInstalled(in: catalog.installed)
+    }
     private(set) var cleanupResult: String?
     private(set) var catalog: BrewCatalog?
     private(set) var packageNotice: String?
@@ -138,6 +154,9 @@ final class HomebrewModel {
             review = nil
             maintenanceNotice = nil
             catalog = nil
+            catalogNeedsReload = true
+            maintenanceFailure = nil
+            packageFailure = nil
             packageNotice = nil
             didUpgrade = false
             updates = nil
@@ -146,8 +165,6 @@ final class HomebrewModel {
         }
         executable = location
         hasLoaded = true
-        errorTitle = nil
-        errorDetail = ""
         guard let location else { review = nil; return }
         let action = changed ? .load : action
         if action == .clean && review == nil { return }
@@ -160,18 +177,26 @@ final class HomebrewModel {
         if case .service(_, let p) = action,
            !services.contains(where: { $0.package == p && ($0.user == nil || $0.user == NSUserName()) }) { return }
         if case .install(let package) = action {
-            guard let catalog, catalog.contains(package), !catalog.installed.contains(package) else { return }
+            guard canInstall(package) else { return }
         }
         if case .uninstall(let package) = action {
-            guard catalog?.installed.contains(package) == true else { return }
+            guard canChangePackages, catalog?.installed.contains(package) == true else { return }
         }
-        review = nil
-        dependencyReview = nil
-        restoreReview = nil
-        maintenanceNotice = nil
-        packageNotice = nil
+        switch action {
+        case .preview, .clean: review = nil
+        case .previewDependencies, .removeDependencies: dependencyReview = nil
+        case .importBrewfile, .restore: restoreReview = nil
+        default: break
+        }
+        if action.area == .packages {
+            packageFailure = nil
+            packageNotice = nil
+        } else {
+            maintenanceFailure = nil
+            maintenanceNotice = nil
+            noticeArea = action.area
+        }
         activity = action
-        noticeArea = action.area
         defer { activity = nil; restoreProgress = nil }
         do {
             switch action {
@@ -180,7 +205,7 @@ final class HomebrewModel {
                 updates = nil
                 checked = nil
                 if action == .check { _ = try await run(.update, location) }
-                catalog = nil
+                catalogNeedsReload = true
                 updates = try await readUpdates(at: location)
                 if action == .check { checked = Date() }
             case .upgrade, .upgradePackage:
@@ -190,7 +215,7 @@ final class HomebrewModel {
                     guard canUpgrade(p) else { maintenanceNotice = "\(p.name) no longer needs an update."; return }
                     command = .upgradePackage(p)
                 }
-                catalog = nil
+                catalogNeedsReload = true
                 didUpgrade = false
                 cleanupResult = nil
                 do { _ = try await run(command, location) }
@@ -218,8 +243,16 @@ final class HomebrewModel {
                 advisoryReport = nil
                 advisoryReport = try await scanAdvisories(location)
                 updates = try? await readUpdates(at: location)
+            case .refreshCatalog:
+                _ = try await run(.update, location)
+                activity = .packages
+                try await reloadCatalog(at: location)
+                activity = .load
+                updates = try await readUpdates(at: location)
+                checked = Date()
+                didUpgrade = false
             case .packages:
-                catalog = try await readCatalog(at: location)
+                try await reloadCatalog(at: location)
             case .install(let package), .uninstall(let package):
                 try await change(package, installing: action == .install(package), at: location)
             case .preview:
@@ -275,9 +308,9 @@ final class HomebrewModel {
                     "Homebrew finished, but these items are still missing: " + remaining.map(\.name).joined(separator: ", ")
             }
         } catch {
-            if action == .packages { catalog = nil }
-            errorTitle = (activity ?? action).failure
-            errorDetail = error.localizedDescription
+            let failure = Failure(action: activity ?? action, detail: error.localizedDescription)
+            if action.area == .packages { packageFailure = failure }
+            else { maintenanceFailure = failure }
         }
     }
 
@@ -287,15 +320,18 @@ final class HomebrewModel {
         return try BrewCatalog.inventory(formulae: formulae, casks: casks)
     }
 
-    private func readCatalog(at location: URL) async throws -> BrewCatalog {
+    private func reloadCatalog(at location: URL) async throws {
+        catalogNeedsReload = true
         let installed = try await readInventory(at: location)
         let formulae = try await run(.available(.formula), location)
         let casks = try await run(.available(.cask), location)
-        return try BrewCatalog(formulae: formulae, casks: casks, installed: installed)
+        catalog = try BrewCatalog(formulae: formulae, casks: casks, installed: installed)
+        catalogNeedsReload = false
     }
 
     private func change(_ package: BrewPackageID, installing: Bool, at location: URL) async throws {
         // The user can also change packages in Terminal while this view is open.
+        catalogNeedsReload = true
         let installed = try await readInventory(at: location)
         var commandError: Error?
         let needsChange = installing ? !package.isInstalled(in: installed) : installed.contains(package)
@@ -307,9 +343,8 @@ final class HomebrewModel {
         updates = nil
         do {
             activity = .packages
-            let current = try await readCatalog(at: location)
-            catalog = current
-            if commandError == nil {
+            try await reloadCatalog(at: location)
+            if commandError == nil, let current = catalog {
                 let completed = installing ? package.isInstalled(in: current.installed) : !current.installed.contains(package)
                 if completed {
                     packageNotice = installing ? "\(package.name) is installed." : "\(package.name) is uninstalled."
@@ -320,7 +355,6 @@ final class HomebrewModel {
             activity = .load
             updates = try await readUpdates(at: location)
         } catch {
-            if activity == .packages { catalog = nil }
             if commandError == nil { throw error }
         }
         if let commandError {
@@ -364,7 +398,7 @@ extension HomebrewModel {
         guard activity == nil, package.kind == .formula, canUpgrade(package),
               advisoryReport?.affected.contains(where: { $0.formula == package.name }) == true else { return nil }
         await perform(.upgradePackage(package))
-        let problem = errorTitle.map { $0 + " " + errorDetail }
+        let problem = maintenanceFailure.map { $0.title + " " + $0.detail }
         // Even a partial upgrade can change the installed versions.
         await perform(.advisories)
         return problem
@@ -431,7 +465,7 @@ extension HomebrewModel {
     }
 
     private func reconcileChanges(at location: URL, operation: () async throws -> Void) async throws {
-        catalog = nil
+        catalogNeedsReload = true
         updates = nil
         didUpgrade = false
         do { try await operation() }

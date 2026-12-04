@@ -123,7 +123,7 @@ struct BrewDependencyReviewView: View {
                 Button("Remove \(review.packages.count) \(review.packages.count == 1 ? "Formula" : "Formulae")", role: .destructive) {
                     Task { await model.perform(.removeDependencies) }
                 }
-                .modifier(DialogActionStyle())
+                .modifier(DialogActionStyle()).disabled(model.activity != nil)
             }
         }
         .padding(20).frame(width: 440, height: 340)
@@ -164,7 +164,7 @@ struct BrewRestoreReviewView: View {
                     Button("Add \(review.missing.count) Missing \(review.missing.count == 1 ? "Item" : "Items")") {
                         Task { await model.perform(.restore) }
                     }
-                    .modifier(DialogActionStyle(prominent: true))
+                    .modifier(DialogActionStyle(prominent: true)).disabled(model.activity != nil)
                 }
             }
         }

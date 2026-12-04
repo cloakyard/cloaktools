@@ -9,7 +9,20 @@ final class QRCodeOperation: Identifiable {
     private var eventID = UUID()
     private var eventStamp = Date()
     private var filenames: [QRContentKind: String] = [:]
-    var draft = QRContentDraft() {
+    private let initialDraft: QRContentDraft
+    private var exported: [QRContentKind: QRContent] = [:]
+    init() {
+        let blank = QRContentDraft()
+        initialDraft = blank
+        draft = blank
+    }
+    var hasUnsavedChanges: Bool {
+        QRContentKind.allCases.contains { kind in
+            let content = draft.content(for: kind)
+            return content != initialDraft.content(for: kind) && content != exported[kind]
+        } || (savedURL == nil && !copied && (name != draft.kind.defaultFilename || options != QRCodeOptions()))
+    }
+    var draft: QRContentDraft {
         didSet {
             if draft.kind == .event && !draft.describesSameEvent(as: oldValue) {
                 eventID = UUID()
@@ -70,6 +83,7 @@ final class QRCodeOperation: Identifiable {
         guard item.setData(prepared.png, forType: .png) else { error = "macOS could not prepare the image for copying."; return }
         NSPasteboard.general.clearContents()
         guard NSPasteboard.general.writeObjects([item]) else { error = "macOS could not write to the clipboard. Try copying again."; return }
+        exported[draft.kind] = draft.content
         copied = true; error = nil
     }
     func save() {
@@ -82,6 +96,7 @@ final class QRCodeOperation: Identifiable {
         let completion: (NSApplication.ModalResponse) -> Void = { [weak self] response in
             guard response == .OK, let folder = panel.url, let self, self.revision == revision else { return }
             self.start("Saving QR code…", work: { try QRCodeCreation.save(prepared, in: folder, stem: name) }) { model, url in
+                model.exported[model.draft.kind] = model.draft.content
                 model.savedURL = url; model.onSaved?()
             }
         }

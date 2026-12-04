@@ -2,6 +2,23 @@
 
 Reviewed revision `9df50e3` on macOS 27.2.1 on 4 December 2026. The highest priority is retaining edited Workbench drafts when someone closes the window. The next priorities are preserving Homebrew reviews across navigation and making removal of a saved folder rule explicit.
 
+## Fixes and verification
+
+All eight findings below were fixed and rechecked on macOS 27.2.1.
+
+| Findings | Verified behavior |
+| --- | --- |
+| 1, 7 · Drafts and QR | Two edited drafts survived closing and reopening the Workbench. Cancelling an explicit discard or a quit preserved the text. Closing a blank QR draft required no confirmation. Create and Read shared one In Progress entry, and switching modes preserved the text. A hosted test opened a separate review for an incoming image while the Workbench draft was open. |
+| 2 · Maintenance reviews | Switched to Packages during delayed dependency and Brewfile previews. Returning to Maintenance showed the original items. Cancelling each review left the fixture inventory intact. |
+| 3 · Folder rules | With isolated preferences, paused and resumed a PDF rule, cancelled its named removal, and checked that its saved configuration matched the original. Confirming removal deleted that rule. |
+| 4 · Catalog recovery | A simulated local read failure kept the last package rows visible. Retry restored the list. Command-runner tests verified that stale inventory blocks package changes and that Retry issues local reads without running a Homebrew update. |
+| 5, 6 · Search and navigation | In the running app, ⌘F focused package search, typing “git” found the Git formula, and ⇧⌘F focused Find a Tool. The Packages section, “firefox” query and Casks selection survived a sidebar detour. |
+| 8 · Package details | Installed a fixture cask from its details sheet. The sheet updated its installed status and its originating row offered Uninstall. A delayed-install test verified that another submission during or after installation runs no second install. |
+
+The native build, 266 core tests and 63 hosted tests passed. Live Homebrew browsing used read-only commands. Installation, delayed reviews and recovery used the production views with an isolated command runner. Coverage was limited to macOS 27.2.1 and did not include a spoken VoiceOver walkthrough.
+
+## Original findings
+
 ## High priority
 
 ### 1. Closing the Workbench discards every idle draft

@@ -1,22 +1,29 @@
 import CloakToolsCore
 import SwiftUI
 
+@MainActor @Observable
+final class HomebrewBrowserState {
+    enum Page { case maintenance, packages }
+    var page = Page.maintenance
+    var query = ""
+    var searchRequest = 0
+    var kind: BrewPackageKind?
+}
+
 struct HomebrewView: View {
     @Bindable var model: HomebrewModel
-    private enum Page { case maintenance, packages }
-    @State private var page = Page.maintenance
+    @Bindable var browser: HomebrewBrowserState
     @State private var report: BrewReportKind?
-    @State private var packageQuery = ""
-    @State private var packageKind: BrewPackageKind?
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         Group {
             if model.executable != nil {
-                if page == .maintenance {
+                if browser.page == .maintenance {
                     installed
                 } else {
-                    HomebrewPackagesView(model: model, query: $packageQuery, kind: $packageKind)
+                    HomebrewPackagesView(model: model, query: $browser.query, kind: $browser.kind, searchRequest: browser.searchRequest)
+                        .focusedSceneValue(\.packageBrowser, browser)
                 }
             } else if model.hasLoaded {
                 ContentUnavailableView {
@@ -35,9 +42,9 @@ struct HomebrewView: View {
         .toolbar {
             if model.executable != nil {
                 ToolbarItem(placement: .principal) {
-                    Picker("Homebrew section", selection: $page) {
-                        Text("Maintenance").tag(Page.maintenance)
-                        Text("Packages").tag(Page.packages)
+                    Picker("Homebrew section", selection: $browser.page) {
+                        Text("Maintenance").tag(HomebrewBrowserState.Page.maintenance)
+                        Text("Packages").tag(HomebrewBrowserState.Page.packages)
                     }
                     .pickerStyle(.tabs).labelsHidden()
                 }
@@ -53,7 +60,7 @@ struct HomebrewView: View {
 
     private var installed: some View {
         Form {
-            if model.errorTitle != nil { Section { HomebrewFailureView(model: model) } }
+            if let failure = model.maintenanceFailure { Section { HomebrewFailureView(failure: failure) } }
             Section("Package updates") {
                 VStack(alignment: .leading, spacing: 8) {
                     if let updates = model.updates {
@@ -161,7 +168,7 @@ struct HomebrewView: View {
                         .keyboardShortcut(.cancelAction).modifier(DialogActionStyle())
                 } actions: {
                     Button("Clean Up", role: .destructive) { perform(.clean) }
-                        .modifier(DialogActionStyle(prominent: true))
+                        .modifier(DialogActionStyle(prominent: true)).disabled(model.activity != nil)
                 }
             }
             .padding(20).frame(width: 460).fixedSize(horizontal: false, vertical: true)

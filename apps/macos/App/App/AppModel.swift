@@ -27,6 +27,7 @@ final class AppModel {
     private(set) var dropZoneShortcutError: String?
     let homebrew = HomebrewModel()
     let workbench = WorkbenchNavigation()
+    private weak var workbenchQR: QRCodeOperation?
     var settingsTab: SettingsCategory = .general
     var persistenceError: String?
     var templateLibraryError: String?
@@ -129,35 +130,49 @@ final class AppModel {
             panel.present(completion: completion)
         } catch { showError(error) }
     }
+    @discardableResult
     private func presentEditor<Panel: NSWindowController & OperationPanel, Content: View>(
         _ tool: WorkbenchTool, id: UUID, busy: @escaping () -> Bool = { false },
-        finish: @escaping () -> Void = {}, panel makePanel: @autoclosure () -> Panel,
+        hasEdits: @escaping () -> Bool = { false }, finish: @escaping () -> Void = {}, panel makePanel: @autoclosure () -> Panel,
         @ViewBuilder content: (@escaping () -> Void) -> Content
-    ) {
-        if workbench.present(tool, busy: busy, finish: finish, content: content) { return }
+    ) -> Bool {
+        if workbench.present(tool, busy: busy, hasEdits: hasEdits, finish: finish, content: content) { return true }
         let controller = makePanel()
         operationWindows[id] = controller
         controller.onClose = { [weak self] in self?.operationWindows[id] = nil }
         controller.showWindow(nil)
         controller.window?.makeKeyAndOrderFront(nil)
         NSApp.activate()
+        return false
     }
 
     private func display(_ operation: FileOperation) {
         let tool: WorkbenchTool = operation.isCreation ? .newFile : .convert
-        presentEditor(tool, id: operation.id, busy: { operation.busy }, panel: OperationWindow(operation: operation)) { close in
+        let name = operation.name, destination = operation.destination
+        let template = operation.selectedTemplateID, options = operation.conversionOptions
+        presentEditor(tool, id: operation.id, busy: { operation.busy }, hasEdits: {
+            operation.output == nil && (operation.name != name || operation.destination != destination ||
+                operation.selectedTemplateID != template || operation.conversionOptions != options)
+        }, panel: OperationWindow(operation: operation)) { close in
             OperationView(operation: operation, close: close)
         }
     }
 
     private func display(_ operation: ImageFitOperation) {
-        presentEditor(.fit, id: operation.id, busy: { operation.busy }, panel: ImageFitWindow(operation: operation)) { close in
+        let draft = operation.draft, destination = operation.destination
+        presentEditor(.fit, id: operation.id, busy: { operation.busy }, hasEdits: {
+            operation.output == nil && (operation.draft != draft || operation.destination != destination || operation.result != nil)
+        }, panel: ImageFitWindow(operation: operation)) { close in
             ImageFitView(inWorkbench: true, operation: operation, close: close)
         }
     }
 
     private func display(_ operation: MediaOperation) {
-        presentEditor(.exportMedia, id: operation.id, busy: { operation.busy }, finish: operation.finish, panel: MediaWindow(operation: operation)) { close in
+        let name = operation.name, destination = operation.destination
+        presentEditor(.exportMedia, id: operation.id, busy: { operation.busy }, hasEdits: {
+            operation.output == nil && (operation.name != name || operation.destination != destination ||
+                operation.preset != operation.initialPreset)
+        }, finish: operation.finish, panel: MediaWindow(operation: operation)) { close in
             MediaOperationView(operation: operation, close: close)
                 .onDisappear { operation.player?.pause() }
         }
@@ -191,7 +206,9 @@ final class AppModel {
             func review(in folder: URL) {
                 guard self.hasRoomForOperation() else { return }
                 let operation = FileSetOperation(definition: definition, sources: sources, preferences: preferences, destination: folder)
-                self.presentEditor(.fileSet, id: operation.id, busy: { operation.busy }, panel: FileSetWindow(operation: operation)) { close in
+                self.presentEditor(.fileSet, id: operation.id, busy: { operation.busy }, hasEdits: {
+                    operation.output == nil && (operation.destination != folder || (operation.savedMessage == nil && operation.definition != definition))
+                }, panel: FileSetWindow(operation: operation)) { close in
                     FileSetView(operation: operation, close: close)
                 }
             }
@@ -329,7 +346,11 @@ final class AppModel {
         case let .structure(folder):
             guard hasRoomForOperation() else { return }
             let review = StructureReview(folder)
-            showReview(.structure, task: review.task) { close in
+            let name = review.name, destination = review.destination
+            showReview(.structure, task: review.task, hasEdits: {
+                review.output == nil && (review.destination != destination || (!review.matchesSavedSet &&
+                    (review.name != name || review.selection != Set(review.structure?.paths ?? []))))
+            }) { close in
                 StructureReviewView(review: review, saveSet: self.saveFileSet, close: close)
             }
             return
@@ -355,7 +376,12 @@ final class AppModel {
         case let .smartRename(files):
             guard hasRoomForOperation() else { return }
             let review = SmartRenameReview(files)
-            showReview(.smartRename, task: review.task) { close in SmartRenameView(review: review, close: close) }
+            showReview(.smartRename, task: review.task, hasEdits: {
+                review.rows.contains { $0.renamed == nil && $0.stem != $0.file.originalStem } ||
+                    (!review.style.isEmpty && review.renamedCount == 0)
+            }) { close in
+                SmartRenameView(review: review, close: close)
+            }
             return
         case let .collect(files):
             collectForSharing(files)
@@ -397,7 +423,13 @@ final class AppModel {
             guard hasRoomForOperation() else { return }
             do {
                 let operation = PDFPagesOperation(sourceURL: input, preferences: try store.load())
-                presentEditor(.pages, id: operation.id, busy: { operation.busy }, finish: operation.finishPreview, panel: PDFPagesWindow(operation: operation)) { close in
+                let name = operation.name, destination = operation.destination
+                presentEditor(.pages, id: operation.id, busy: { operation.busy }, hasEdits: {
+                    operation.output == nil && (operation.name != name || operation.destination != destination ||
+                        !operation.range.isEmpty || operation.pages.enumerated().contains { index, page in
+                            page.id != index || !page.included || page.quarterTurns != 0
+                        })
+                }, finish: operation.finishPreview, panel: PDFPagesWindow(operation: operation)) { close in
                     PDFPagesView(operation: operation, close: close)
                 }
             } catch { showError(error) }
@@ -410,7 +442,7 @@ final class AppModel {
             if subtitles {
                 let operation = SubtitleOperation(url: input)
                 operation.prepare()
-                presentEditor(.subtitles, id: operation.task.id, busy: { operation.busy }, finish: operation.finish,
+                presentEditor(.subtitles, id: operation.task.id, busy: { operation.busy }, hasEdits: { operation.output == nil && !operation.cues.isEmpty }, finish: operation.finish,
                               panel: FinderReviewWindow("Generate Subtitles", task: operation.task, finish: operation.finish,
                                                         busy: { operation.busy }) { SubtitleView(operation: operation, close: $0) }) {
                     SubtitleView(operation: operation, close: $0)
@@ -442,7 +474,10 @@ final class AppModel {
             let page: WorkbenchTool = tool == .json ? .json : .base64
             let image = tool == .base64 ? Base64ImageOperation() : nil
             image?.onSaved = workbench.endEditingAfterSave(on: page)
-            presentEditor(page, id: operation.id, busy: { image?.saving == true }, finish: {
+            presentEditor(page, id: operation.id, busy: { image?.saving == true }, hasEdits: {
+                (!operation.input.isEmpty && !operation.copied) ||
+                (image.map { !$0.input.isEmpty && $0.savedURL == nil && !$0.copied } ?? false)
+            }, finish: {
                 operation.invalidate()
                 image?.cancel()
             }, panel: DeveloperTextWindow(operation: operation)) { close in
@@ -456,7 +491,11 @@ final class AppModel {
             guard try store.load().developerToolsEnabled else { throw ToolAvailabilityError.developerToolsOff }
             let operation = SampleFileOperation()
             operation.onSaved = workbench.endEditingAfterSave(on: .sample)
-            presentEditor(.sample, id: operation.id, busy: { operation.saving }, finish: operation.cancel, panel: SampleFileWindow(operation: operation)) { close in
+            presentEditor(.sample, id: operation.id, busy: { operation.saving }, hasEdits: {
+                operation.savedURL == nil && !operation.copied &&
+                    (operation.prepared != nil || operation.format != .json || operation.unit != .kibibytes ||
+                     operation.records != "10" || operation.size != "1" || operation.name != "Sample data")
+            }, finish: operation.cancel, panel: SampleFileWindow(operation: operation)) { close in
                 SampleFileView(operation: operation, close: close)
             }
         } catch { showError(error) }
@@ -465,20 +504,30 @@ final class AppModel {
     func presentQRReader() { presentQRWindow(reading: true) }
     func presentQRReader(image: URL) { presentQRWindow(reading: true, image: image) }
     private func presentQRWindow(reading: Bool, image: URL? = nil) {
+        let page: WorkbenchTool = reading ? .readQR : .createQR
+        if image == nil, let workbenchQR, workbench.draft(for: page) != nil {
+            workbenchQR.reading = reading
+            workbench.show(page)
+            workbench.showWindow?()
+            return
+        }
         guard hasRoomForOperation() else { return }
         let operation = QRCodeOperation()
         operation.reading = reading
-        let page: WorkbenchTool = reading ? .readQR : .createQR
         let reader = QRCodeReadOperation()
         if let image { reader.read(image) }
         operation.onSaved = workbench.endEditingAfterSave(on: page)
         reader.onSaved = operation.onSaved
-        presentEditor(page, id: operation.id, busy: { operation.saving || reader.saving }, finish: {
+        let embedded = presentEditor(page, id: operation.id, busy: { operation.saving || reader.saving }, hasEdits: {
+            operation.hasUnsavedChanges ||
+            (reader.savedURL == nil && !reader.copied && reader.prepared != nil)
+        }, finish: {
             operation.cancel()
             reader.cancel()
         }, panel: QRCodeWindow(operation: operation, reader: reader)) { close in
             QRCodeWorkspace(operation: operation, reader: reader, close: close)
         }
+        if embedded { workbenchQR = operation }
     }
     func presentFileList() { presentFileList([]) }
     func presentFileList(_ urls: [URL]) {
@@ -486,7 +535,9 @@ final class AppModel {
         let operation = FileListOperation()
         operation.add(urls)
         operation.onSaved = workbench.endEditingAfterSave(on: .fileList)
-        presentEditor(.fileList, id: operation.id, busy: { operation.saving }, finish: operation.cancel, panel: FileListWindow(operation: operation)) { close in
+        presentEditor(.fileList, id: operation.id, busy: { operation.saving }, hasEdits: {
+            operation.savedURL == nil && !operation.copied && (!operation.items.isEmpty || operation.name != "File list")
+        }, finish: operation.cancel, panel: FileListWindow(operation: operation)) { close in
             FileListView(operation: operation, close: close)
         }
     }
@@ -494,7 +545,10 @@ final class AppModel {
         guard hasRoomForOperation() else { return }
         let operation = TextCleanupOperation()
         operation.onSaved = workbench.endEditingAfterSave(on: .cleanup)
-        presentEditor(.cleanup, id: operation.id, busy: { operation.saving }, finish: operation.cancel, panel: TextCleanupWindow(operation: operation)) { close in
+        presentEditor(.cleanup, id: operation.id, busy: { operation.saving }, hasEdits: {
+            operation.savedURL == nil && !operation.copied &&
+                (!operation.input.isEmpty || operation.name != "Cleaned text" || operation.options != TextCleanupOptions())
+        }, finish: operation.cancel, panel: TextCleanupWindow(operation: operation)) { close in
             TextCleanupView(operation: operation, close: close)
         }
     }
@@ -502,7 +556,9 @@ final class AppModel {
         guard hasRoomForOperation() else { return }
         let operation = MarkdownDigestOperation()
         operation.onSaved = workbench.endEditingAfterSave(on: .digest)
-        presentEditor(.digest, id: operation.id, busy: { operation.saving }, finish: operation.cancel, panel: MarkdownDigestWindow(operation: operation)) { close in
+        presentEditor(.digest, id: operation.id, busy: { operation.saving }, hasEdits: {
+            operation.savedURL == nil && !operation.copied && (!operation.files.isEmpty || operation.name != "File digest")
+        }, finish: operation.cancel, panel: MarkdownDigestWindow(operation: operation)) { close in
             MarkdownDigestView(operation: operation, close: close)
         }
     }
@@ -512,7 +568,9 @@ final class AppModel {
             guard try store.load().developerToolsEnabled else { throw ToolAvailabilityError.developerToolsOff }
             let operation = ExampleCopyOperation()
             operation.onSaved = workbench.endEditingAfterSave(on: .example)
-            presentEditor(.example, id: operation.id, busy: { operation.saving }, finish: operation.cancel, panel: ExampleCopyWindow(operation: operation)) { close in
+            presentEditor(.example, id: operation.id, busy: { operation.saving }, hasEdits: {
+                operation.savedURL == nil && !operation.copied && (operation.prepared != nil || operation.name != "Configuration example")
+            }, finish: operation.cancel, panel: ExampleCopyWindow(operation: operation)) { close in
                 ExampleCopyView(operation: operation, close: close)
             }
         } catch { showError(error) }
@@ -530,7 +588,11 @@ final class AppModel {
         guard hasRoomForOperation() else { return }
         do {
             let operation = PDFOperation(files: files, preferences: try store.load())
-            presentEditor(.pdf, id: operation.id, busy: { operation.busy }, panel: PDFOperationWindow(operation: operation)) { close in
+            let name = operation.name, destination = operation.destination
+            presentEditor(.pdf, id: operation.id, busy: { operation.busy }, hasEdits: {
+                operation.output == nil && (operation.name != name || operation.destination != destination ||
+                    operation.items.map(\.sourceURL) != files)
+            }, panel: PDFOperationWindow(operation: operation)) { close in
                 PDFOperationView(operation: operation, close: close)
             }
         } catch { showError(error) }
@@ -544,7 +606,9 @@ final class AppModel {
             func openEditor(in folder: URL) {
                 guard hasRoomForOperation() else { return }
                 let operation = ClipboardOperation(input: input, destination: folder, preferences: snapshot)
-                presentEditor(.clipboard, id: operation.id, busy: { operation.busy }, panel: ClipboardWindow(operation: operation)) { close in
+                presentEditor(.clipboard, id: operation.id, busy: { operation.busy }, hasEdits: {
+                    operation.document != nil && operation.output == nil
+                }, panel: ClipboardWindow(operation: operation)) { close in
                     ClipboardView(operation: operation, close: close)
                 }
             }
@@ -601,9 +665,9 @@ final class AppModel {
 
 extension AppModel {
     private func showReview<Content: View>(_ tool: WorkbenchTool, task: FolderTask,
-                                           finish: @escaping () -> Void = {},
+                                           hasEdits: @escaping () -> Bool = { false }, finish: @escaping () -> Void = {},
                                            @ViewBuilder content: (@escaping () -> Void) -> Content) {
-        presentEditor(tool, id: task.id, busy: { task.busy }, finish: finish,
+        presentEditor(tool, id: task.id, busy: { task.busy }, hasEdits: hasEdits, finish: finish,
                       panel: FinderReviewWindow(tool.rawValue, task: task, finish: finish, content: content), content: content)
     }
 
@@ -674,7 +738,10 @@ extension AppModel {
             workbench.show(.optimize)
             workbench.showWindow?()
         } else {
-            showReview(.optimize, task: review.task, finish: { [weak self] in self?.optimizer = nil }) { close in
+            let options = review.options
+            showReview(.optimize, task: review.task, hasEdits: {
+                !review.isComplete && (!review.rows.isEmpty || review.options != options)
+            }, finish: { [weak self] in self?.optimizer = nil }) { close in
                 OptimizationView(review: review, close: close)
             }
         }
@@ -701,7 +768,10 @@ extension AppModel {
         } else if workbench.drafts[.collect] != nil {
             workbench.show(.collect); workbench.showWindow?()
         } else {
-            showReview(.collect, task: review.task, finish: { [weak self] in
+            let name = review.name
+            showReview(.collect, task: review.task, hasEdits: {
+                review.output == nil && (!review.files.isEmpty || review.name != name)
+            }, finish: { [weak self] in
                 self?.finderCollectionActive = false
                 self?.sharingStatus?.remove()
                 self?.sharingStatus = nil

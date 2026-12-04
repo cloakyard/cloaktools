@@ -35,7 +35,9 @@ struct QRContentDraft {
         start == other.start && end == other.end && eventTitle.utf8.elementsEqual(other.eventTitle.utf8) && place.utf8.elementsEqual(other.place.utf8)
     }
 
-    var content: QRContent {
+    var content: QRContent { content(for: kind) }
+
+    func content(for kind: QRContentKind) -> QRContent {
         switch kind {
         case .text: .text(text)
         case .link: .link(link)

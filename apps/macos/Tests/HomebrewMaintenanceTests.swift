@@ -34,7 +34,7 @@ struct HomebrewMaintenanceTests {
             switch command {
             case .outdated: return empty
             case .services: return "[]"
-            case .installed: return ""
+            case .installed, .available: return ""
             case .previewDependencies: return candidates
             case .removeDependencies(let packages): removals.append(packages.map(\.name)); return ""
             default: throw CocoaError(.fileReadUnknown)
@@ -43,6 +43,9 @@ struct HomebrewMaintenanceTests {
         await model.open()
         await model.perform(.removeDependencies)
         await model.perform(.previewDependencies)
+        let review = try #require(model.dependencyReview)
+        await model.perform(.packages)
+        #expect(model.dependencyReview?.id == review.id && removals.isEmpty)
         model.dependencyReview = nil
         await model.perform(.removeDependencies)
         #expect(removals.isEmpty)
@@ -74,6 +77,7 @@ struct HomebrewMaintenanceTests {
             case .requestedFormulae: return "one\ntwo"
             case .installed(.formula): return installed.sorted().joined(separator: "\n")
             case .installed(.cask): return casks.sorted().joined(separator: "\n")
+            case .available: return ""
             case .taps: return "owner/tap"
             case .install(let package):
                 changes.append(package.name)
@@ -90,17 +94,20 @@ struct HomebrewMaintenanceTests {
         #expect(try String(contentsOf: url, encoding: .utf8).contains("brew \"two\""))
         try (try String(contentsOf: url, encoding: .utf8) + "cask \"app\"\nbrew \"external\"\n").write(to: url, atomically: true, encoding: .utf8)
         await model.perform(.importBrewfile(url))
+        let review = try #require(model.restoreReview)
+        await model.perform(.packages)
+        #expect(model.restoreReview?.id == review.id)
         #expect(model.restoreReview?.present.map(\.name) == ["owner/tap","one"])
         #expect(model.restoreReview?.missing.map(\.name) == ["two","app","external"])
         #expect(changes.isEmpty)
         installed.insert("external")
         await model.perform(.restore)
-        #expect(model.errorDetail.contains("app") && changes == ["two","app"])
+        #expect(model.maintenanceFailure?.detail.contains("app") == true && changes == ["two","app"])
         fail = false
         await model.perform(.importBrewfile(url))
         #expect(model.restoreReview?.missing.map(\.name) == ["app"])
         await model.perform(.restore)
-        #expect(changes == ["two","app","app"] && model.errorTitle == nil)
+        #expect(changes == ["two","app","app"] && model.maintenanceFailure == nil)
         await model.perform(.importBrewfile(url))
         #expect(model.restoreReview?.missing.isEmpty == true)
     }
@@ -154,7 +161,7 @@ extension HomebrewMaintenanceTests {
         estimateFails = true
         await model.perform(.storage)
         #expect(model.storage?.packages.first?.id.name == "one" && model.cleanupEstimate == nil)
-        #expect(model.errorTitle == nil && !calls.contains(.cleanup))
+        #expect(model.maintenanceFailure == nil && !calls.contains(.cleanup))
     }
 
     @Test func advisoryCheckIsOnDemandAndRechecksAfterPartialUpgrade() async throws {

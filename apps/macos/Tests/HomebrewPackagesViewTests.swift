@@ -7,7 +7,7 @@ import Testing
 @MainActor @Test func packageTypeChangesKeepSearchAndFilterInPlace() throws {
     let model = HomebrewModel(locate: { nil })
     func browser(_ kind: BrewPackageKind?) -> HomebrewPackagesView {
-        HomebrewPackagesView(model: model, query: .constant("demo"), kind: .constant(kind))
+        HomebrewPackagesView(model: model, query: .constant("demo"), kind: .constant(kind), searchRequest: 0)
     }
     let host = NSHostingView(rootView: browser(nil))
     let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 360),

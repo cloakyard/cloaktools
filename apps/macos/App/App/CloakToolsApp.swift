@@ -44,6 +44,8 @@ private struct WorkbenchCommands: Commands {
     @Environment(\.openSettings) private var openSettings
     @Environment(\.openWindow) private var openWindow
 
+    @FocusedValue(\.packageBrowser) private var packageBrowser
+
     var body: some Commands {
         CommandGroup(replacing: .appInfo) {
             Button("About CloakTools") {
@@ -119,10 +121,14 @@ private struct WorkbenchCommands: Commands {
             }.keyboardShortcut("t", modifiers: [.command, .option])
         }
         CommandGroup(after: .textEditing) {
+            if let packageBrowser {
+                Button("Find Homebrew Package…") { packageBrowser.searchRequest += 1 }
+                    .keyboardShortcut("f", modifiers: .command)
+            }
             Button("Find a Tool…") {
                 openWindow(id: "workbench")
                 model.workbench.searchRequest += 1
-            }.keyboardShortcut("f", modifiers: .command)
+            }.keyboardShortcut("f", modifiers: packageBrowser == nil ? .command : [.command, .shift])
         }
         CommandGroup(replacing: .help) {
             Link("CloakTools Support", destination: URL(string: "https://tools.cloakyard.com/support/")!)
@@ -137,6 +143,27 @@ private struct WorkbenchCommands: Commands {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var reviewingQuit = false
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        let drafts = AppModel.shared.workbench.editedDrafts
+        guard !drafts.isEmpty else { return .terminateNow }
+        guard !reviewingQuit else { return .terminateLater }
+        reviewingQuit = true
+        let alert = NSAlert()
+        alert.messageText = drafts.count == 1 ? "Quit and discard this draft?" : "Quit and discard these drafts?"
+        alert.informativeText = "Unsaved changes will be lost in " + drafts.map(\.draftTitle).formatted(.list(type: .and)) + "."
+        alert.addButton(withTitle: "Keep Working")
+        alert.addButton(withTitle: "Discard and Quit").hasDestructiveAction = true
+        let owner = WindowPresentation.owner
+        Task {
+            let response = await alert.present(for: owner)
+            reviewingQuit = false
+            sender.reply(toApplicationShouldTerminate: response == .alertSecondButtonReturn)
+        }
+        return .terminateLater
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         Task.detached(priority: .utility) { TemporaryMediaRecovery.recoverAbandonedCaptures() }
         #if DEBUG

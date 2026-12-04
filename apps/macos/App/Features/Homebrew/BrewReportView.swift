@@ -36,14 +36,14 @@ struct BrewReportView: View {
 
             if let activity = model.activity {
                 ProgressView(activity.label).frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if let error = model.errorTitle {
+            } else if let failure = model.maintenanceFailure {
                 ContentUnavailableView {
-                    Label(error, systemImage: "exclamationmark.circle")
+                    Label(failure.title, systemImage: "exclamationmark.circle")
                 } description: {
                     ScrollView {
                         VStack(spacing: 8) {
                             if let upgradeProblem { Text(upgradeProblem) }
-                            Text(model.errorDetail)
+                            Text(failure.detail)
                         }
                         .textSelection(.enabled)
                     }.frame(maxHeight: 100)

@@ -33,7 +33,7 @@ private struct QRFieldError: LocalizedError {
 }
 
 /// Values come only from the active form. The PNG generator also accepts literal text directly.
-public enum QRContent: Sendable {
+public enum QRContent: Equatable, Sendable {
     case text(String)
     case link(String)
     case contact(given: String, family: String, organization: String, phone: String, email: String, website: String)

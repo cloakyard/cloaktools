@@ -27,10 +27,14 @@ public struct BrewPackageID: Hashable, Identifiable, Sendable {
     // An unqualified install can be recorded using its tap-qualified name.
     public func isInstalled(in inventory: Set<Self>) -> Bool {
         if inventory.contains(self) { return true }
-        let officialTap = kind == .formula ? "homebrew/core/" : "homebrew/cask/"
-        if name.hasPrefix(officialTap), let shortAlias { return inventory.contains(shortAlias) }
+        if let officialShortAlias { return inventory.contains(officialShortAlias) }
         guard !name.contains("/") else { return false }
         return inventory.contains { $0.kind == kind && $0.name.hasSuffix("/" + name) }
+    }
+
+    fileprivate var officialShortAlias: Self? {
+        let prefix = kind == .formula ? "homebrew/core/" : "homebrew/cask/"
+        return name.hasPrefix(prefix) ? shortAlias : nil
     }
 
     fileprivate var shortAlias: Self? {
@@ -58,7 +62,13 @@ public struct BrewCatalog: Sendable {
         self.installed = installed
         // A package remains removable even if its tap no longer advertises it.
         // Offer one removal action using the installed tap's exact name.
-        packages = available.subtracting(installed.compactMap(\.shortAlias)).union(installed).sorted {
+        let installedAliases = Set(installed.compactMap(\.shortAlias))
+        let candidates = available.filter { package in
+            if installedAliases.contains(package) { return false }
+            if let alias = package.officialShortAlias, installed.contains(alias) { return false }
+            return true
+        }
+        packages = candidates.union(installed).sorted {
             $0.name == $1.name ? $0.kind.rawValue < $1.kind.rawValue : $0.name < $1.name
         }
     }

@@ -26,7 +26,7 @@ struct HomebrewModelTests {
         #expect(model.updates?.availableCount == 1 && model.checked != nil)
         await model.perform(.upgrade)
         await model.perform(.upgrade)
-        #expect(model.updates?.availableCount == 0 && model.didUpgrade && model.errorTitle == nil)
+        #expect(model.updates?.availableCount == 0 && model.didUpgrade && model.maintenanceFailure == nil)
         #expect(calls == [.outdated, .update, .outdated, .upgrade, .outdated])
         #expect(WorkbenchTool.matching("brew", developerEnabled: false) == [.homebrew])
     }
@@ -90,14 +90,14 @@ struct HomebrewModelTests {
         await model.perform(.packages)
         #expect(model.catalog?.matching("").count == 1)
         await model.perform(.install(app))
-        #expect(model.catalog?.installed == [tool, app] && model.errorTitle == nil)
+        #expect(model.catalog?.installed == [tool, app] && model.packageFailure == nil)
         await model.perform(.install(app))
         await model.perform(.uninstall(tool))
-        #expect(model.errorDetail.contains("Required by another package"))
+        #expect(model.packageFailure?.detail.contains("Required by another package") == true)
         #expect(model.catalog?.installed.contains(tool) == true)
         await model.perform(.uninstall(app))
         await model.perform(.uninstall(app))
-        #expect(model.catalog?.installed == [tool] && model.errorTitle == nil)
+        #expect(model.catalog?.installed == [tool] && model.packageFailure == nil)
         #expect(try String(contentsOf: folder.appendingPathComponent("actions"), encoding: .utf8) == "install\nuninstall\n")
 
         // A separate Terminal session installed the same cask after the list was read.
@@ -107,11 +107,13 @@ struct HomebrewModelTests {
         #expect(try String(contentsOf: folder.appendingPathComponent("actions"), encoding: .utf8) == "install\nuninstall\n")
     }
 
-    @Test func packageListStaysVisibleDuringReloadAndClearsOnFailure() async {
+    @Test func failedCatalogRetainsSnapshotAndRetriesWithoutUpdatingHomebrew() async throws {
         let started = AsyncStream<Void>.makeStream()
         let release = AsyncStream<Void>.makeStream()
+        var calls: [BrewCommand] = []
         var failReload = false
         let model = HomebrewModel(locate: { location }) { command, _ in
+            calls.append(command)
             switch command {
             case .outdated: return empty
             case .installed(.formula):
@@ -133,7 +135,50 @@ struct HomebrewModelTests {
         #expect(model.catalog?.matching("").first?.name == "demo")
         release.continuation.finish()
         await refresh.value
-        #expect(model.catalog == nil && model.errorTitle != nil)
+        #expect(model.catalog?.matching("").first?.name == "demo" && model.catalogNeedsReload)
+        #expect(model.packageFailure?.action == .packages && model.maintenanceFailure == nil)
+        let package = try #require(model.catalog?.installed.first)
+        let previous = calls
+        await model.perform(.uninstall(package))
+        #expect(!model.canChangePackages && calls == previous)
+        failReload = false
+        await model.perform(.packages)
+        #expect(model.canChangePackages && model.packageFailure == nil && !calls.contains(.update))
+        await model.perform(.refreshCatalog)
+        #expect(calls.filter { $0 == .update }.count == 1)
+    }
+
+    @Test func aPackageInstallCanOnlyBeSubmittedOnce() async throws {
+        let candidate = try #require(BrewPackageID(name: "example", kind: .cask))
+        let started = AsyncStream<Void>.makeStream()
+        let release = AsyncStream<Void>.makeStream()
+        var installs = 0
+        var installed = false
+        let model = HomebrewModel(locate: { location }) { command, _ in
+            switch command {
+            case .outdated: return empty
+            case .available(.cask): return candidate.name
+            case .installed(.cask): return installed ? candidate.name : ""
+            case .install(candidate):
+                installs += 1
+                started.continuation.finish()
+                for await _ in release.stream {}
+                installed = true
+                return ""
+            default: return ""
+            }
+        }
+        await model.open()
+        await model.perform(.packages)
+        #expect(model.canInstall(candidate))
+        let first = Task { await model.perform(.install(candidate)) }
+        for await _ in started.stream {}
+        #expect(!model.canInstall(candidate))
+        await model.perform(.install(candidate))
+        release.continuation.finish()
+        await first.value
+        await model.perform(.install(candidate))
+        #expect(installs == 1 && !model.canInstall(candidate) && model.catalog?.installed == [candidate])
     }
 
     @Test func excludesOverlappingActionsAndReconcilesPartialUpgrades() async {
@@ -155,6 +200,6 @@ struct HomebrewModelTests {
         gate.continuation.finish()
         await task.value
         #expect(calls == [.outdated, .upgrade, .outdated])
-        #expect(model.errorTitle != nil && model.updates?.availableCount == 0)
+        #expect(model.maintenanceFailure != nil && model.updates?.availableCount == 0)
     }
 }

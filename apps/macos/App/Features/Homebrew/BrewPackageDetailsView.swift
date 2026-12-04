@@ -4,11 +4,15 @@ import SwiftUI
 struct BrewPackageDetailsView: View {
     let model: HomebrewModel
     let package: BrewPackageID
+    var offersInstall = false
     let done: () -> Void
     @State private var info: BrewPackageDetails?
     @State private var dependents: [String]?
     @State private var problem: String?
     @State private var retry = 0
+    @State private var requestedInstall = false
+
+    private var installed: Bool { model.catalog.map { package.isInstalled(in: $0.installed) } ?? false }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -26,6 +30,18 @@ struct BrewPackageDetailsView: View {
                     } else if problem == nil {
                         ProgressView("Loading package details…").controlSize(.small)
                     }
+                    if offersInstall && (requestedInstall || (model.catalogNeedsReload && model.packageFailure != nil)) {
+                        if let activity = model.activity { OperationFeedback(activity: activity.label) }
+                        if let failure = model.packageFailure {
+                            HomebrewFailureView(failure: failure)
+                            if model.catalogNeedsReload {
+                                Button("Retry Package List") { Task { await model.perform(.packages) } }
+                                    .disabled(model.activity != nil)
+                            }
+                        } else if let notice = model.packageNotice {
+                            Text(notice).font(.callout)
+                        }
+                    }
                     if let problem {
                         VStack(alignment: .leading, spacing: 8) {
                             Text(problem).font(.callout).textSelection(.enabled)
@@ -38,18 +54,36 @@ struct BrewPackageDetailsView: View {
             .scrollBounceBehavior(.basedOnSize)
 
             DialogFooter {
+                if offersInstall && !installed {
+                    Button("Close", action: done)
+                        .keyboardShortcut(.cancelAction)
+                        .modifier(DialogActionStyle())
+                }
+            } actions: {
                 if let url = info?.homepage {
                     Link(destination: url) {
                         Label("Homepage", systemImage: "arrow.up.right.square")
                     }
                 }
-            } actions: {
-                DialogDoneButton(action: done)
+                if offersInstall && !installed {
+                    Button("Install") {
+                        requestedInstall = true
+                        Task { await model.perform(.install(package)) }
+                    }
+                    .keyboardShortcut(.defaultAction)
+                    .modifier(DialogActionStyle(prominent: true))
+                    .disabled(!model.canInstall(package))
+                } else {
+                    DialogDoneButton(action: done)
+                }
             }
         }
         .padding(20)
+        .onChange(of: installed) { retry += 1 }
         .task(id: retry) {
+            info = nil
             problem = nil
+            dependents = nil
             do {
                 let details = try await model.details(for: package)
                 try Task.checkCancellation()
