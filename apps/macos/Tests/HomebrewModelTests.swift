@@ -107,6 +107,35 @@ struct HomebrewModelTests {
         #expect(try String(contentsOf: folder.appendingPathComponent("actions"), encoding: .utf8) == "install\nuninstall\n")
     }
 
+    @Test func packageListStaysVisibleDuringReloadAndClearsOnFailure() async {
+        let started = AsyncStream<Void>.makeStream()
+        let release = AsyncStream<Void>.makeStream()
+        var failReload = false
+        let model = HomebrewModel(locate: { location }) { command, _ in
+            switch command {
+            case .outdated: return empty
+            case .installed(.formula):
+                if failReload {
+                    started.continuation.finish()
+                    for await _ in release.stream {}
+                    throw CocoaError(.fileReadNoPermission)
+                }
+                return "demo"
+            case .available(.formula): return "demo"
+            default: return ""
+            }
+        }
+        await model.open()
+        await model.perform(.packages)
+        failReload = true
+        let refresh = Task { await model.perform(.packages) }
+        for await _ in started.stream {}
+        #expect(model.catalog?.matching("").first?.name == "demo")
+        release.continuation.finish()
+        await refresh.value
+        #expect(model.catalog == nil && model.errorTitle != nil)
+    }
+
     @Test func excludesOverlappingActionsAndReconcilesPartialUpgrades() async {
         var calls: [BrewCommand] = []
         let gate = AsyncStream<Void>.makeStream()

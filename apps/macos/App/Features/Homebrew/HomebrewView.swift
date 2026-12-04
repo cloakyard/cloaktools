@@ -5,6 +5,7 @@ struct HomebrewView: View {
     @Bindable var model: HomebrewModel
     private enum Page { case maintenance, packages }
     @State private var page = Page.maintenance
+    @State private var packageQuery = ""
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -13,7 +14,7 @@ struct HomebrewView: View {
                 if page == .maintenance {
                     installed
                 } else {
-                    HomebrewPackagesView(model: model)
+                    HomebrewPackagesView(model: model, query: $packageQuery)
                 }
             } else if model.hasLoaded {
                 ContentUnavailableView {
@@ -39,6 +40,7 @@ struct HomebrewView: View {
                     .pickerStyle(.tabs).labelsHidden()
                 }
                 .sharedBackgroundVisibility(.visible)
+                .visibilityPriority(.high)
             }
         }
         .onAppear { Task { await model.open() } }

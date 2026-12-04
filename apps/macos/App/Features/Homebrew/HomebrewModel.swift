@@ -131,7 +131,6 @@ final class HomebrewModel {
                 updates = try await readUpdates(at: location)
                 didUpgrade = true
             case .packages:
-                catalog = nil
                 catalog = try await readCatalog(at: location)
             case .install(let package), .uninstall(let package):
                 try await change(package, installing: action == .install(package), at: location)
@@ -147,6 +146,7 @@ final class HomebrewModel {
                 } else { cleanupResult = "Cleanup finished." }
             }
         } catch {
+            if action == .packages { catalog = nil }
             errorTitle = (activity ?? action).failure
             errorDetail = error.localizedDescription
         }
