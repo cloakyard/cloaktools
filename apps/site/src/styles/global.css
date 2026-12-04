@@ -399,6 +399,6 @@ h3 {
 .sample-rule { margin-top: var(--air-space-12); font-size: var(--air-text-label); }
 .sample-rule summary { width: fit-content; cursor: pointer; padding-block: var(--air-space-12); }
 .sample-rule dl { margin: 0; border-block-start: 1px solid var(--air-line); }
-.sample-rule dl div { display: flex; justify-content: space-between; gap: var(--air-space-8); padding-block: var(--air-space-8); }
+.sample-rule dl div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--air-space-8); padding-block: var(--air-space-8); }
 .sample-rule dt { color: var(--air-ink-secondary); }
 .sample-rule dd { margin: 0; }
