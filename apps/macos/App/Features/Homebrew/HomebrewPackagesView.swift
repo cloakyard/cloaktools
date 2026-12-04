@@ -10,6 +10,7 @@ struct HomebrewPackagesView: View {
     @State private var inspecting: BrewPackageID?
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
+    @ScaledMetric(relativeTo: .body) private var filterWidth: CGFloat = 112
 
     private var searching: Bool {
         !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -71,27 +72,11 @@ struct HomebrewPackagesView: View {
     }
 
     private var packageTypeFilter: some View {
-        let picker = Picker("Package type", selection: $kind) {
-            Text("All Types").tag(BrewPackageKind?.none)
-            Text("Formulae").tag(BrewPackageKind.formula)
-            Text("Casks").tag(BrewPackageKind.cask)
-        }
-        .pickerStyle(.menu)
-        .labelsHidden()
-
-        return Group {
-            if reduceTransparency || contrast == .increased {
-                picker.buttonStyle(.bordered)
-            } else {
-                picker.buttonStyle(.borderless)
-                    .padding(.horizontal, 12)
-                    .frame(minHeight: 28)
-                    .glassEffect(.regular.interactive(), in: .capsule)
-            }
-        }
-        .controlSize(.large)
-        .fixedSize()
-        .help("Filter packages by type")
+        let solid = reduceTransparency || contrast == .increased
+        return PackageTypePopUp(kind: $kind, bordered: solid)
+            .frame(width: filterWidth, height: 28)
+            .glassEffect(solid ? .identity : .regular.interactive(), in: .capsule)
+            .help("Filter packages by type")
     }
 
     @ViewBuilder private func results(_ matches: [BrewPackageID], installed: Set<BrewPackageID>) -> some View {
@@ -157,7 +142,7 @@ struct HomebrewPackagesView: View {
     }
 
     private func row(_ package: BrewPackageID, installed: Bool) -> some View {
-        let tap = package.name.split(separator: "/").dropLast().joined(separator: "/")
+        let tap = package.tapName
         let typeLabel = package.kind == .cask ? "Cask" : "Formula"
         let detail = [searching && kind == nil ? typeLabel : "", tap, searching && installed ? "Installed" : ""]
             .filter { !$0.isEmpty }.joined(separator: " · ")
@@ -213,9 +198,64 @@ struct HomebrewPackagesView: View {
     }
 }
 
-private extension BrewPackageID {
+private struct PackageTypePopUp: NSViewRepresentable {
+    @Binding var kind: BrewPackageKind?
+    let bordered: Bool
+    private static let choices: [(kind: BrewPackageKind?, title: String)] = [
+        (nil, String(localized: "All Types")),
+        (.formula, String(localized: "Formulae")),
+        (.cask, String(localized: "Casks"))
+    ]
+
+    func makeCoordinator() -> Coordinator { Coordinator($kind) }
+
+    func makeNSView(context: Context) -> NSPopUpButton {
+        let button = NSPopUpButton(frame: .zero, pullsDown: false)
+        button.cell = FilterCell(textCell: "", pullsDown: false)
+        button.addItems(withTitles: Self.choices.map(\.title))
+        button.controlSize = .large
+        button.alignment = .natural
+        button.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        button.setAccessibilityLabel(String(localized: "Package type"))
+        button.target = context.coordinator
+        button.action = #selector(Coordinator.selectType(_:))
+        return button
+    }
+
+    func updateNSView(_ button: NSPopUpButton, context: Context) {
+        context.coordinator.selection = $kind
+        button.isBordered = bordered
+        if let index = Self.choices.firstIndex(where: { $0.kind == kind }), button.indexOfSelectedItem != index {
+            button.selectItem(at: index)
+        }
+    }
+
+    @MainActor final class Coordinator: NSObject {
+        var selection: Binding<BrewPackageKind?>
+        init(_ selection: Binding<BrewPackageKind?>) { self.selection = selection }
+
+        @objc func selectType(_ sender: NSPopUpButton) {
+            let index = sender.indexOfSelectedItem
+            guard PackageTypePopUp.choices.indices.contains(index) else { return }
+            selection.wrappedValue = PackageTypePopUp.choices[index].kind
+        }
+    }
+
+    private final class FilterCell: NSPopUpButtonCell {
+        override func drawInterior(withFrame frame: NSRect, in controlView: NSView) {
+            let content = isBordered ? frame : frame.insetBy(dx: 6, dy: 0)
+            super.drawInterior(withFrame: content, in: controlView)
+        }
+    }
+}
+
+extension BrewPackageID {
     var displayName: String {
         name.split(separator: "/").last.map(String.init) ?? name
+    }
+
+    var tapName: String {
+        name.split(separator: "/").dropLast().joined(separator: "/")
     }
 }
 

@@ -11,53 +11,44 @@ struct BrewPackageDetailsView: View {
     @State private var retry = 0
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Label(package.name, systemImage: package.kind == .formula ? "shippingbox" : "macwindow")
-                .font(.title2.weight(.semibold)).textSelection(.enabled).accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: 16) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 16) {
+                    header
                     if let info {
-                        if let summary = info.summary { Text(summary).textSelection(.enabled) }
-                        Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 6) {
-                            metadata("Package type", value: package.kind == .formula ? "Formula" : "Cask")
-                            if let version = info.version { metadata("Available version", value: version) }
-                            metadata("Installed version", value: info.installedVersions.isEmpty ? "Not installed" : info.installedVersions.joined(separator: ", "))
+                        if let summary = info.summary, !summary.isEmpty {
+                            Text(summary).textSelection(.enabled)
                         }
-                        .padding(.vertical, 3)
+                        versions(info)
                         if package.kind == .formula && !info.installedVersions.isEmpty {
-                            Text("Why is this installed?").font(.headline).accessibilityAddTraits(.isHeader)
-                            if let requested = info.onRequest {
-                                Text(requested ? "Installed on request." : "Installed as a dependency.")
-                            }
-                            if let dependents {
-                                if dependents.isEmpty { Text("No installed Homebrew packages depend on this formula.") }
-                                else {
-                                    Text("Required by").font(.subheadline.weight(.semibold))
-                                    Text(dependents.joined(separator: ", ")).textSelection(.enabled)
-                                }
-                            } else if problem == nil {
-                                ProgressView("Checking installed dependents…").controlSize(.small)
-                            }
+                            installation(info)
                         }
                     } else if problem == nil {
-                        ProgressView("Loading package details…")
+                        ProgressView("Loading package details…").controlSize(.small)
                     }
                     if let problem {
-                        Text(problem).font(.callout).textSelection(.enabled)
-                        Button("Try Again") { retry += 1 }
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(problem).font(.callout).textSelection(.enabled)
+                            Button("Try Again") { retry += 1 }
+                        }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .scrollBounceBehavior(.basedOnSize)
+
             DialogFooter {
-                if let url = info?.homepage { Link("Homepage", destination: url) }
+                if let url = info?.homepage {
+                    Link(destination: url) {
+                        Label("Homepage", systemImage: "arrow.up.right.square")
+                    }
+                }
             } actions: {
-                Button("Done") { dismiss() }
-                    .keyboardShortcut(.defaultAction).modifier(DialogActionStyle())
+                DialogDoneButton { dismiss() }
             }
         }
-        .padding(20).frame(width: 440, height: 360)
-        .onExitCommand { dismiss() }
+        .padding(20)
+        .frame(width: 460, height: package.kind == .formula && model.catalog?.installed.contains(package) == true ? 350 : 270)
         .task(id: retry) {
             problem = nil
             do {
@@ -73,11 +64,58 @@ struct BrewPackageDetailsView: View {
         }
     }
 
-    private func metadata(_ label: LocalizedStringKey, value: String) -> some View {
-        GridRow {
-            Text(label).foregroundStyle(.secondary)
-            Text(value).textSelection(.enabled)
+    private var header: some View {
+        let type = package.kind == .formula ? "Homebrew formula" : "Homebrew cask"
+        let tap = package.tapName
+        return DialogHeading(title: package.displayName, subtitle: tap.isEmpty ? type : type + " · " + tap,
+                             symbol: package.kind == .formula ? "shippingbox" : "macwindow")
+            .textSelection(.enabled)
+            .help(package.name)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func versions(_ info: BrewPackageDetails) -> some View {
+        HStack(alignment: .top, spacing: 16) {
+            version("Installed version", value: info.installedVersions.isEmpty ? "Not installed" : info.installedVersions.joined(separator: ", "))
+            if let latest = info.version { version("Available version", value: latest) }
         }
+        .padding(12)
+        .background(.background.secondary, in: .rect(cornerRadius: 12))
+    }
+
+    private func version(_ label: LocalizedStringKey, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label).font(.subheadline).foregroundStyle(.secondary)
+            Text(value).font(.headline).monospacedDigit().textSelection(.enabled)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+    }
+
+    private func installation(_ info: BrewPackageDetails) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Installation").font(.headline).accessibilityAddTraits(.isHeader)
+            if let requested = info.onRequest {
+                Text(requested ? "Installed on request." : "Installed as a dependency.")
+            }
+            if let dependents {
+                if dependents.isEmpty {
+                    Text("No installed Homebrew packages depend on this formula.")
+                        .foregroundStyle(.secondary)
+                } else if dependents.count <= 2 {
+                    Text("Required by \(dependents.formatted(.list(type: .and))).").textSelection(.enabled)
+                } else {
+                    DisclosureGroup("Required by \(dependents.count.formatted()) packages") {
+                        LazyVStack(alignment: .leading, spacing: 4) {
+                            ForEach(dependents, id: \.self) { Text($0).textSelection(.enabled) }
+                        }
+                        .padding(.top, 4)
+                    }
+                }
+            } else if problem == nil {
+                ProgressView("Checking installed dependents…").controlSize(.small)
+            }
+        }
     }
 }
