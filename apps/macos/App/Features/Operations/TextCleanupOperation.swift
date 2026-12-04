@@ -166,7 +166,7 @@ struct TextCleanupView: View {
         VStack(alignment: .leading, spacing: 7) {
             HStack {
                 Picker("Text view", selection: $operation.showResult) { Text("Input").tag(false); Text("Result").tag(true) }
-                    .pickerStyle(.segmented).labelsHidden().fixedSize().disabled(operation.prepared == nil || operation.busy)
+                    .pickerStyle(.tabs).labelsHidden().fixedSize().disabled(operation.prepared == nil || operation.busy)
                 Spacer(minLength: 4)
                 Text("\((operation.showResult ? operation.prepared?.byteCount ?? 0 : operation.input.utf8.count).formatted()) bytes")
                     .font(.caption).foregroundStyle(.secondary)

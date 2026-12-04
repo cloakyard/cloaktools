@@ -143,7 +143,7 @@ struct QRCodeHeading: View {
             DialogHeading(title: "QR code", subtitle: reading ? "Read an image and review its contents." : "Choose what someone will scan.", symbol: "qrcode")
             Spacer(minLength: 0)
             Picker("QR tool", selection: $reading) { Text("Create").tag(false); Text("Read").tag(true) }
-                .pickerStyle(.segmented).labelsHidden().fixedSize()
+                .pickerStyle(.tabs).labelsHidden().fixedSize()
         }
     }
 }

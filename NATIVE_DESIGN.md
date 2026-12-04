@@ -174,3 +174,9 @@ CloakRoll, with automatic checks/downloads off by default and ordinary server re
 ## Media optimization
 
 A single batch review serves the Workbench, File menu, menu bar and Finder Service. The empty drop target gives way to file rows with measured sizes, Quick Look and individual errors. Export options start collapsed and follow the input types. A saved recipe uses the existing recipe editor. General settings control menu bar visibility, clipboard optimization and the watched folder independently. When the persistent icon is hidden, collecting from Finder still creates the temporary collection control.
+
+## Native tabs and Homebrew
+
+Homebrew places Maintenance and Packages in the window toolbar with SwiftUI’s macOS 27 tab picker and system Liquid Glass background. Packages opens with installed items. Its native search field filters formulae and casks by name, and its uninstall alert identifies the selected package. The Workbench and package browser share the same AppKit search-field implementation.
+
+QR Code, Base64, File List, Markdown Digest, Example Copy and Text Cleanup use the tab picker for switching content. Format, encoding, zoom and other settings use native value pickers. Settings uses SwiftUI TabView, and primary operation actions use the shared glass button styles with solid accessibility fallbacks. [Apple’s tab picker](https://developer.apple.com/documentation/swiftui/pickerstyle/tabs) · [Toolbar glass backgrounds](https://developer.apple.com/documentation/swiftui/toolbarcontent/sharedbackgroundvisibility(_:))

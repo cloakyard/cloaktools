@@ -109,7 +109,7 @@ struct Base64Heading: View {
             DialogHeading(title: "Base64", subtitle: showImages ? "Images, ready to embed or save." : "Encode and decode UTF-8 text.", symbol: showImages ? "photo" : "character.cursor.ibeam")
             Picker("Content", selection: $showImages) {
                 Text("Text").tag(false); Text("Image").tag(true)
-            }.pickerStyle(.segmented).labelsHidden().frame(width: 144)
+            }.pickerStyle(.tabs).labelsHidden().frame(width: 144)
         }
     }
 }

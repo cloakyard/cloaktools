@@ -164,7 +164,7 @@ struct ExampleCopyView: View {
             HStack {
                 Picker("Preview", selection: $operation.showSource) {
                     Text("Example").tag(false); Text("Source").tag(true)
-                }.pickerStyle(.segmented).labelsHidden().fixedSize().disabled(operation.prepared == nil)
+                }.pickerStyle(.tabs).labelsHidden().fixedSize().disabled(operation.prepared == nil)
                 Spacer()
                 if let prepared = operation.prepared {
                     Text("\((operation.showSource ? prepared.sourceText : prepared.text).utf8.count.formatted()) bytes · Read-only").font(.caption).foregroundStyle(.secondary)

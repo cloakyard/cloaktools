@@ -205,7 +205,7 @@ struct FileListView: View {
         VStack(alignment: .leading, spacing: 7) {
             HStack {
                 Picker("Review", selection: $operation.showExport) { Text("Items").tag(false); Text("Export").tag(true) }
-                    .pickerStyle(.segmented).labelsHidden().fixedSize().disabled(operation.prepared == nil || operation.busy)
+                    .pickerStyle(.tabs).labelsHidden().fixedSize().disabled(operation.prepared == nil || operation.busy)
                 Spacer(minLength: 4)
                 Text(operation.showExport ? "\(operation.prepared?.byteCount.formatted() ?? "0") bytes" : "\(operation.items.count) \(operation.items.count == 1 ? "item" : "items")")
                     .font(.caption).foregroundStyle(.secondary)

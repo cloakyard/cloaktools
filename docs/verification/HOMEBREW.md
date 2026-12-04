@@ -9,3 +9,11 @@ A native fixture using the same SwiftUI view showed the installer action when Ho
 The native build, all 258 core tests and all 46 hosted tests passed. The Homebrew tests exercise executable discovery, JSON parsing, pinned packages, fixed command arguments, separate output and diagnostic pipes, failure after a partial upgrade, overlapping actions, installer return, cleanup review, cancellation and an empty preview.
 
 [Privacy page verification](../air/homebrew-privacy-2026-12-04.md)
+
+## Package management and native controls
+
+On 4 December 2026 the development Workbench gained a Packages tab. Searching the live catalog for Firefox showed its installed cask, available release channels and a related formula. Homebrew accepted the install and uninstall command shapes in dry runs. An isolated native fixture exercised Install, cancellation with Escape, confirmed Uninstall and refreshed results. The installed catalog on the test Mac was used for read-only checks.
+
+The core suite includes search ordering, package kinds, tap-qualified names, installed-only entries and invalid operands. A hosted test uses a temporary executable to install and uninstall a disposable cask, refuse removal of a required formula, and reconcile a concurrent external installation. The regular build passed 259 core tests and 47 hosted tests. A real administrator-authorized cask installation and removal were outside this run.
+
+A source review found native TabView in Settings, NavigationSplitView in the Workbench, and shared glass/solid button styles in operation footers. Homebrew’s toolbar now uses the macOS 27 tab picker and a visible system glass background. The accessibility tree reported a tab group with two choices. Native window captures checked the default layouts of all six other updated content pickers, covering QR Code, Base64, File List, Markdown Digest, Example Copy and Text Cleanup. The review covered control choice and layout. Spoken VoiceOver and the complete accessibility settings matrix remain open.

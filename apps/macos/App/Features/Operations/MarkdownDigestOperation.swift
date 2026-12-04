@@ -207,7 +207,7 @@ struct MarkdownDigestView: View {
                 Picker("Preview", selection: $operation.showDigest) {
                     Text("File").tag(false)
                     Text("Digest").tag(true).disabled(operation.prepared == nil)
-                }.pickerStyle(.segmented).labelsHidden().fixedSize().disabled(operation.prepared == nil)
+                }.pickerStyle(.tabs).labelsHidden().fixedSize().disabled(operation.prepared == nil)
                 Spacer()
                 Text(operation.showDigest ? "\(operation.prepared?.byteCount.formatted() ?? "0") bytes · Markdown" : operation.selectedFile?.name ?? "Read-only preview")
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
