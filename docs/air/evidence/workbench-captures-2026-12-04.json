@@ -1,0 +1,40 @@
+{
+  "nativeSource": "2f0533d5af091ca89026a8e843b174d1e1a9d6f4",
+  "view": "Homebrew > Packages, search for git",
+  "system": "macOS 27.2.1",
+  "nativeTests": {
+    "core": 271,
+    "hosted": 72
+  },
+  "captures": {
+    "light": {
+      "file": "assets/screenshots/workbench-light.png",
+      "width": 2000,
+      "height": 1504,
+      "sha256": "70509805478a93e902d91728e45a8bb988af1a3d950bf5a7c41de03103117aab"
+    },
+    "dark": {
+      "file": "assets/screenshots/workbench-dark.png",
+      "width": 2000,
+      "height": 1504,
+      "sha256": "0b48b2671b2b2b0c4deda82695eb657942851cd9a64ba14c2477c7ee4558a9d3"
+    }
+  },
+  "website": {
+    "engines": [
+      "chromium",
+      "webkit"
+    ],
+    "viewportWidths": [
+      390,
+      768,
+      1280,
+      1440
+    ],
+    "routesPerConfiguration": 7,
+    "routeChecks": 112,
+    "decodedImageAndAspectRatioChecks": 16,
+    "overflowAndUncaughtPageErrors": 0
+  },
+  "scope": "Browser viewport emulation. Physical devices and spoken screen-reader checks remain open in the family ledger."
+}

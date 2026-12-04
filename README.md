@@ -15,7 +15,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/workbench-dark.png">
-    <img src="assets/screenshots/workbench-light.png" alt="CloakTools Workbench showing Finder Tools, tool search and Settings in the sidebar." width="800">
+    <img src="assets/screenshots/workbench-light.png" alt="CloakTools Workbench showing Homebrew search results for git alongside the tool categories." width="800">
   </picture>
 </p>
 

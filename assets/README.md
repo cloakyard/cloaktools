@@ -21,7 +21,7 @@ The exporter writes Default, Dark, Clear and Tinted previews into `icon/Previews
 
 ## Website captures and social card
 
-`screenshots/workbench-light.png` and `screenshots/workbench-dark.png` are 2000 × 1400 captures of the real Finder Tools window. They show the 44-point sidebar mark, tool search and Settings. The site build copies them into `apps/site/public/images/`, and the root README uses the same pair.
+`screenshots/workbench-light.png` and `screenshots/workbench-dark.png` are 2000 × 1504 captures of the native Workbench on macOS 27.2.1. The Packages tab shows Homebrew search results for git in light and dark appearances. The site build copies them into `apps/site/public/images/`, and the root README uses the same pair.
 
 The older `roadmap-{light,dark}.png` Conversions captures remain historical evidence for the November 16 native audit. They are no longer website inputs. Other dated screenshots referenced by verification documents also remain intact.
 

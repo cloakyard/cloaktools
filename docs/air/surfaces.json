@@ -267,6 +267,7 @@
       "airImplemented": true,
       "validated": true,
       "evidence": [
+        "docs/air/evidence/workbench-captures-2026-12-04.json",
         "docs/air/evidence/link-rule-reflow-2026-12-04.json",
         "docs/air/evidence/element-audit-2026-12-04.json",
         "docs/air/landing-reveals-2026-11-24.md",
