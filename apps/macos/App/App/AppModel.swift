@@ -25,6 +25,7 @@ final class AppModel {
     let automaticOptimization = AutomaticOptimization()
     private let dropZoneShortcut = DropZoneShortcut()
     private(set) var dropZoneShortcutError: String?
+    let homebrew = HomebrewModel()
     let workbench = WorkbenchNavigation()
     var settingsTab: SettingsCategory = .general
     var persistenceError: String?

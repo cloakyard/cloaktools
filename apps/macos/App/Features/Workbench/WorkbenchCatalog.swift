@@ -13,6 +13,7 @@ enum WorkbenchCategory: String, CaseIterable, Identifiable {
     case media = "Images, PDFs & Media"
     case text = "Text & Sharing"
     case links = "Open Links"
+    case homebrew = "Homebrew"
     case developer = "Developer Tools"
 
     var id: Self { self }
@@ -23,6 +24,7 @@ enum WorkbenchCategory: String, CaseIterable, Identifiable {
         case .media: "photo.on.rectangle"
         case .text: "text.alignleft"
         case .links: "link"
+        case .homebrew: "shippingbox"
         case .developer: "chevron.left.forwardslash.chevron.right"
         }
     }
@@ -52,6 +54,7 @@ enum WorkbenchCategory: String, CaseIterable, Identifiable {
             .init(title: "Open or test", tools: [.openLink, .testLink]),
             .init(title: "Preferences", tools: [.linkSettings])
         ]
+        case .homebrew: [.init(title: "Maintenance", tools: [.homebrew])]
         case .developer: [
             .init(title: "Inspect and transform", tools: [.json, .base64]),
             .init(title: "Test data and starters", tools: [.sample, .example, .languageSettings])
@@ -94,6 +97,7 @@ enum WorkbenchTool: String, CaseIterable, Identifiable {
     case openLink = "Open a link once"
     case testLink = "Test a link rule"
     case linkSettings = "Manage link rules and defaults"
+    case homebrew = "Manage Homebrew"
     case json = "Format or check JSON"
     case base64 = "Encode or decode Base64"
     case sample = "Generate sample files"
@@ -131,6 +135,7 @@ enum WorkbenchTool: String, CaseIterable, Identifiable {
         case .openLink: "Choose an app for this link and bypass routing rules."
         case .testLink: "Preview which app your rules would choose for a web or email link."
         case .linkSettings: "Choose default apps and edit web and email rules in Settings."
+        case .homebrew: "Install Homebrew, update packages and clean up cached downloads."
         case .json: "Validate, indent or minify JSON and locate syntax errors."
         case .base64: "Convert between Base64 and text or image data."
         case .sample: "Create test files as JSON, CSV, plain text or binary."
@@ -167,6 +172,7 @@ enum WorkbenchTool: String, CaseIterable, Identifiable {
         case .openLink: "arrow.up.forward.app"
         case .testLink: "link.badge.plus"
         case .linkSettings: "arrow.triangle.branch"
+        case .homebrew: "shippingbox"
         case .json: "curlybraces"
         case .base64: "character.cursor.ibeam"
         case .sample: "doc.badge.gearshape"
@@ -192,6 +198,7 @@ enum WorkbenchTool: String, CaseIterable, Identifiable {
         case .subtitles: "subrip subtitles multilingual transcript transcription translation video"
         case .exportMedia: "extract audio mp4 m4a movie"
         case .example: "env JSON placeholder example copy"
+        case .homebrew: "brew upgrade formulae casks cache cleanup"
         case .json: "validate minify pretty print"
         case .languageSettings: "hello world code templates"
         default: ""

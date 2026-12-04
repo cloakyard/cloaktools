@@ -162,6 +162,8 @@ struct WorkbenchView: View {
             } actions: {
                 Button("Clear Search") { navigation.query = ""; searchFocused = true }
             }
+        } else if !navigation.isSearching && navigation.category == .homebrew {
+            HomebrewView(model: model.homebrew)
         } else {
             Form {
                 if navigation.isSearching {
@@ -212,6 +214,7 @@ struct WorkbenchView: View {
             draft.view
         } else {
             switch page {
+            case .homebrew: HomebrewView(model: model.homebrew)
             case .templates: SavedTemplatesView(model: model)
             case .savedSets: Form { FileSetSection(model: model) }.formStyle(.grouped)
             case .presets: Form { FolderPresetSection(model: model) }.formStyle(.grouped)
@@ -256,7 +259,7 @@ struct WorkbenchView: View {
         case .folderRules: settings(.general)
         case .linkSettings: settings(.openWith)
         case .languageSettings: settings(.developer)
-        case .templates, .savedSets, .presets, .recipes, .openLink, .testLink: navigation.show(tool)
+        case .homebrew, .templates, .savedSets, .presets, .recipes, .openLink, .testLink: navigation.show(tool)
         }
     }
 }

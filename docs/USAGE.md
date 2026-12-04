@@ -77,11 +77,19 @@ Existing preferences from older versions migrate with Developer Tools On and onb
 
 ## Find your tools
 
-Choose **Finder Tools**, **Files & Templates**, **Images, PDFs & Media**, **Text & Sharing**, **Open Links**, or the optional **Developer Tools**. Each page groups related actions and describes what each tool produces. Press **⌘F** to reveal the search field and search across visible categories. “PDF” lists PDF assembly and page organization first. “Merge PDF” narrows it to assembly, which you can open with **⌘Return**. When several results match, choose the one you want.
+Choose **Finder Tools**, **Files & Templates**, **Images, PDFs & Media**, **Text & Sharing**, **Open Links**, **Homebrew**, or the optional **Developer Tools**. Each page groups related actions and describes what each tool produces. Press **⌘F** to reveal the search field and search across visible categories. “PDF” lists PDF assembly and page organization first. “Merge PDF” narrows it to assembly, which you can open with **⌘Return**. When several results match, choose the one you want.
 
 Select an action to open its editor. A Finder selection enters the review with its files already supplied. **Back (⌘[)** returns to the category or search results you came from. Choose **Resume** in the results or select the draft under **In Progress** to continue editing. Cancel, Close or Done releases that draft. A second incoming request for the same tool can open an independent review window.
 
 Open **Settings** from the sidebar or with **⌘,**. General holds the tool choice and file-opening preferences. Finder holds workspace and extension setup, Images holds conversion defaults, and Links holds rules and destinations. Language starters live in the optional Developer tab. Privacy and About have their own tabs. For tested entry points and outputs, see the [Workbench verification](verification/WORKBENCH.md).
+
+## Homebrew
+
+Choose **Homebrew** in the development Workbench sidebar, or search for **brew**. If Homebrew is missing, choose **Download Installer** and open **Homebrew.pkg** from your downloads. Return to CloakTools or choose **Check Again**.
+
+The section reads available updates from the current Homebrew catalog. **Check for Updates** refreshes Homebrew and its catalog. Compare the installed and available versions of tools and apps. Longer lists expand under **Package versions**. **Update All** upgrades packages using Homebrew’s usual eligibility rules. Pinned packages stay pinned. If a cask requires administrator approval, complete its upgrade in Terminal and check again.
+
+**Preview Cleanup…** asks Homebrew which cached downloads, old versions and stale files it can remove. Review the estimate and choose **Clean Up** to proceed. Automatic removal of unused dependencies is disabled for these operations. [Homebrew command reference](https://docs.brew.sh/Manpage)
 
 ## JSON and Base64
 

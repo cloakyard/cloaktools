@@ -1,6 +1,6 @@
 # Privacy policy
 
-**CloakTools · Updated 24 November 2026**
+**CloakTools · Updated 4 December 2026**
 
 CloakTools is a local Mac toolkit with no app-operated accounts, advertising, analytics, telemetry or automatic crash-report uploads. Update checks and downloads are off by default and can be managed in About.
 
@@ -131,6 +131,8 @@ Pinned destination names/identifiers, their order and optional web/email fallbac
 ## Network and diagnostics
 
 CloakTools sends no analytics or crash reports and uses no ads or cloud processing. User-invoked website links open in an external app.
+
+In development builds, opening Homebrew runs the installed package manager to read available upgrades. Homebrew can contact configured sources for metadata and package downloads. Checking for updates refreshes Homebrew and its catalog. Updating packages and confirmed cleanup modify the local Homebrew installation. CloakTools disables Homebrew analytics for its commands and keeps the displayed package list and command output in memory. Download Installer opens the official Homebrew package download on GitHub in your browser.
 
 Sparkle 2 checks for updates only when you choose Check for Updates or enable automatic checks in About settings. Automatic checks and automatic downloads are off by default. The app contacts its Cloakyard website for a signed update feed and GitHub Releases (including its asset delivery hosts) for update downloads. These providers receive ordinary request data such as your IP address, requested resource and the app/updater version in the user agent. No system profile, analytics, files or app activity are uploaded. Preferences and the last check time are stored locally. Downloads are signature-verified before extraction; optional automatic installation happens when the app quits.
 

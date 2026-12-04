@@ -10,7 +10,7 @@ struct PrivacySettingsView: View {
                         .symbolRenderingMode(.hierarchical).foregroundStyle(.tint).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Privacy Policy").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                        Text("Updated 24 November 2026").font(.callout).foregroundStyle(.secondary)
+                        Text("Updated 4 December 2026").font(.callout).foregroundStyle(.secondary)
                     }
                 }
                 VStack(alignment: .leading, spacing: 12) {
@@ -77,6 +77,7 @@ struct PrivacySettingsView: View {
             }
             policySection("Updates") {
                 Text(UpdatePrivacyCopy.details)
+                Text("The Homebrew section uses your installed copy of Homebrew. It can contact configured package sources for metadata and downloads. Package lists and command output stay in memory in CloakTools.")
             }
             policySection("Diagnostics and Removal") {
                 Text("""

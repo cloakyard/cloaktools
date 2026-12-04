@@ -1,0 +1,84 @@
+import CloakToolsCore
+import Foundation
+import Testing
+@testable import CloakTools
+
+@MainActor
+struct HomebrewModelTests {
+    let location = URL(fileURLWithPath: "/fixture/bin/brew")
+    let empty = #"{"formulae":[],"casks":[]}"#
+    let pending = #"{"formulae":[{"name":"demo","installed_versions":["1"],"current_version":"2"}],"casks":[]}"#
+
+    @Test func detectsInstallAndRefreshesAfterUpgrade() async {
+        var installed: URL?
+        var calls: [BrewCommand] = []
+        var list = pending
+        let model = HomebrewModel(locate: { installed }) { command, _ in
+            calls.append(command)
+            if command == .upgrade { list = empty }
+            return command == .outdated ? list : ""
+        }
+        await model.open()
+        #expect(model.hasLoaded && model.executable == nil && calls.isEmpty)
+        installed = location
+        await model.open()
+        await model.perform(.check)
+        #expect(model.updates?.availableCount == 1 && model.checked != nil)
+        await model.perform(.upgrade)
+        await model.perform(.upgrade)
+        #expect(model.updates?.availableCount == 0 && model.didUpgrade && model.errorTitle == nil)
+        #expect(calls == [.outdated, .update, .outdated, .upgrade, .outdated])
+        #expect(WorkbenchTool.matching("brew", developerEnabled: false) == [.homebrew])
+    }
+
+    @Test func cleanupRequiresCurrentReviewAndCanBeCancelled() async {
+        var calls: [BrewCommand] = []
+        var preview = "Would remove: archive\n==> This operation would free approximately 2MB of disk space."
+        let model = HomebrewModel(locate: { location }) { command, _ in
+            calls.append(command)
+            switch command {
+            case .outdated: return empty
+            case .previewCleanup: return preview
+            case .cleanup: return "==> This operation has freed approximately 2MB of disk space."
+            default: return ""
+            }
+        }
+        await model.open()
+        await model.perform(.clean)
+        await model.perform(.preview)
+        #expect(model.review?.estimate == "2MB")
+        model.review = nil
+        await model.perform(.clean)
+        #expect(calls == [.outdated, .previewCleanup])
+        await model.perform(.preview)
+        await model.perform(.clean)
+        #expect(model.review == nil && model.cleanupResult == "Freed approximately 2MB.")
+        preview = ""
+        await model.perform(.preview)
+        await model.perform(.clean)
+        #expect(model.review == nil && model.cleanupResult == "Nothing to clean up.")
+        #expect(calls.filter { $0 == .cleanup }.count == 1)
+    }
+
+    @Test func excludesOverlappingActionsAndReconcilesPartialUpgrades() async {
+        var calls: [BrewCommand] = []
+        let gate = AsyncStream<Void>.makeStream()
+        let model = HomebrewModel(locate: { location }) { command, _ in
+            calls.append(command)
+            if command == .upgrade {
+                for await _ in gate.stream { break }
+                throw CocoaError(.fileWriteNoPermission)
+            }
+            return calls.contains(.upgrade) ? empty : pending
+        }
+        await model.open()
+        let task = Task { await model.perform(.upgrade) }
+        while model.activity == nil { await Task.yield() }
+        await model.perform(.preview)
+        await model.perform(.upgrade)
+        gate.continuation.finish()
+        await task.value
+        #expect(calls == [.outdated, .upgrade, .outdated])
+        #expect(model.errorTitle != nil && model.updates?.availableCount == 0)
+    }
+}

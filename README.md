@@ -43,6 +43,8 @@ The 0.7.0 beta adds **Generate Subtitles** for reviewed, multilingual SRT files,
 
 The development build adds **Smart Rename** to the Finder context menu. Select files, review on-device Apple Intelligence suggestions, then apply the names in place. [Smart Rename guide](docs/USAGE.md#smart-rename-with-apple-intelligence)
 
+The development Workbench also includes **Homebrew**. Open it to get the official macOS installer, review package updates, update all eligible packages, or preview the space cleanup could free. [Homebrew guide](docs/USAGE.md#homebrew)
+
 ### Current boundaries
 
 Shortcuts actions and additional Finder-folder configuration are implemented, but execution needs a matching team signing identity and further live verification. Signing and notarization are deferred. Verified Edge/profile routing, spoken VoiceOver, macOS 27.0 runtime acceptance and broader installer/filesystem/codec coverage remain open. See the [roadmap](docs/ROADMAP.md) and [native feature verification](docs/verification/NATIVE-FEATURE-AUDIT.md).
