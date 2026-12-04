@@ -25,11 +25,18 @@ public struct BrewUpdates: Decodable, Equatable, Sendable {
     }
 }
 
-public enum BrewCommand: Sendable {
+public enum BrewCommand: Equatable, Sendable {
     case outdated, update, upgrade, previewCleanup, cleanup
+
+    case available(BrewPackageKind), installed(BrewPackageKind)
+    case install(BrewPackageID), uninstall(BrewPackageID)
 
     var arguments: [String] {
         switch self {
+        case .available(let kind): [kind == .formula ? "formulae" : "casks"]
+        case .installed(let kind): ["list", kind.flag, "--full-name", "-1"]
+        case .install(let package): ["install", package.kind.flag, "--", package.name]
+        case .uninstall(let package): ["uninstall", package.kind.flag, "--", package.name]
         case .outdated: ["outdated", "--json=v2"]
         case .update: ["update"]
         case .upgrade: ["upgrade"]
@@ -37,9 +44,16 @@ public enum BrewCommand: Sendable {
         case .cleanup: ["cleanup", "--scrub"]
         }
     }
+
+    var outputLimit: Int {
+        switch self {
+        case .outdated, .available, .installed: 4_194_304
+        default: 32_768
+        }
+    }
 }
 
-private struct BrewError: LocalizedError {
+struct BrewError: LocalizedError {
     let errorDescription: String?
     init(_ message: String) { errorDescription = message }
 }
@@ -79,6 +93,10 @@ public enum Homebrew {
         env["HOMEBREW_NO_ENV_HINTS"] = "1"
         env["HOMEBREW_NO_COLOR"] = "1"
         env["HOMEBREW_NO_SUDO"] = "1"
+        if case .install = command {
+            env["HOMEBREW_NO_INSTALL_UPGRADE"] = "1"
+            env["HOMEBREW_NO_ASK"] = "1"
+        }
         env["GIT_TERMINAL_PROMPT"] = "0"
         process.environment = env
         process.currentDirectoryURL = FileManager.default.homeDirectoryForCurrentUser
@@ -92,7 +110,7 @@ public enum Homebrew {
             exit.continuation.finish()
         }
         try process.run()
-        async let stdout = readTail(out.fileHandleForReading, limit: command == .outdated ? 4_194_304 : 32_768)
+        async let stdout = readTail(out.fileHandleForReading, limit: command.outputLimit)
         async let stderr = readTail(err.fileHandleForReading, limit: 4_096)
         var status: Int32 = -1
         for await code in exit.stream { status = code }

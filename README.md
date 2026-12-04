@@ -43,7 +43,7 @@ The 0.7.0 beta adds **Generate Subtitles** for reviewed, multilingual SRT files,
 
 The development build adds **Smart Rename** to the Finder context menu. Select files, review on-device Apple Intelligence suggestions, then apply the names in place. [Smart Rename guide](docs/USAGE.md#smart-rename-with-apple-intelligence)
 
-The development Workbench also includes **Homebrew**. Open it to get the official macOS installer, review package updates, update all eligible packages, or preview the space cleanup could free. [Homebrew guide](docs/USAGE.md#homebrew)
+The development Workbench also includes **Homebrew**. Open it to get the official macOS installer, search for and install packages, uninstall a selected formula or cask, update eligible packages, or preview cleanup. [Homebrew guide](docs/USAGE.md#homebrew)
 
 ### Current boundaries
 

@@ -87,7 +87,9 @@ Open **Settings** from the sidebar or with **⌘,**. General holds the tool choi
 
 Choose **Homebrew** in the development Workbench sidebar, or search for **brew**. If Homebrew is missing, choose **Download Installer** and open **Homebrew.pkg** from your downloads. Return to CloakTools or choose **Check Again**.
 
-The section reads available updates from the current Homebrew catalog. **Check for Updates** refreshes Homebrew and its catalog. Compare the installed and available versions of tools and apps. Longer lists expand under **Package versions**. **Update All** upgrades packages using Homebrew’s usual eligibility rules. Pinned packages stay pinned. If a cask requires administrator approval, complete its upgrade in Terminal and check again.
+Choose **Packages** to browse what is installed. Type a package name to search Homebrew formulae and casks, then choose **Install** beside a match. An empty search shows installed packages again. Choose **Uninstall…** and confirm the named package to remove it. Homebrew checks for other packages that depend on it. **Refresh Catalog** updates Homebrew’s catalog and rereads the installed list. If a cask needs administrator approval, Homebrew’s error details are available in the view and you can complete the command in Terminal.
+
+**Maintenance** reads available updates from the current Homebrew catalog. **Check for Updates** refreshes Homebrew and its catalog. Compare the installed and available versions of tools and apps. Longer lists expand under **Package versions**. **Update All** upgrades packages using Homebrew’s usual eligibility rules. Pinned packages stay pinned. If a cask requires administrator approval, complete its upgrade in Terminal and check again.
 
 **Preview Cleanup…** asks Homebrew which cached downloads, old versions and stale files it can remove. Review the estimate and choose **Clean Up** to proceed. Automatic removal of unused dependencies is disabled for these operations. [Homebrew command reference](https://docs.brew.sh/Manpage)
 

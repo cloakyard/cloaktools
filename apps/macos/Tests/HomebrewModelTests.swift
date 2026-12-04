@@ -60,6 +60,53 @@ struct HomebrewModelTests {
         #expect(calls.filter { $0 == .cleanup }.count == 1)
     }
 
+    @Test func managesSelectedPackageThroughAnIsolatedBrewExecutable() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let brew = folder.appendingPathComponent("brew")
+        try Data("""
+        #!/bin/sh
+        cd "${0%/*}" || exit 1
+        case "$*" in
+          formulae) echo same ;;
+          casks) echo same ;;
+          'list --formula --full-name -1') echo same ;;
+          'list --cask --full-name -1') if test -f cask; then echo same; fi ;;
+          'outdated --json=v2') echo '{"formulae":[],"casks":[]}' ;;
+          'install --cask -- same') touch cask; echo install >> actions ;;
+          'uninstall --cask -- same') rm cask; echo uninstall >> actions ;;
+          'uninstall --formula -- same') echo 'Required by another package' >&2; exit 1 ;;
+          *) exit 2 ;;
+        esac
+        """.utf8).write(to: brew)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: brew.path)
+        let model = HomebrewModel(locate: { brew })
+        let app = try #require(BrewPackageID(name: "same", kind: .cask))
+        let tool = try #require(BrewPackageID(name: "same", kind: .formula))
+        await model.open()
+        await model.perform(.install(app))
+        #expect(!FileManager.default.fileExists(atPath: folder.appendingPathComponent("actions").path))
+        await model.perform(.packages)
+        #expect(model.catalog?.matching("").count == 1)
+        await model.perform(.install(app))
+        #expect(model.catalog?.installed == [tool, app] && model.errorTitle == nil)
+        await model.perform(.install(app))
+        await model.perform(.uninstall(tool))
+        #expect(model.errorDetail.contains("Required by another package"))
+        #expect(model.catalog?.installed.contains(tool) == true)
+        await model.perform(.uninstall(app))
+        await model.perform(.uninstall(app))
+        #expect(model.catalog?.installed == [tool] && model.errorTitle == nil)
+        #expect(try String(contentsOf: folder.appendingPathComponent("actions"), encoding: .utf8) == "install\nuninstall\n")
+
+        // A separate Terminal session installed the same cask after the list was read.
+        try Data().write(to: folder.appendingPathComponent("cask"))
+        await model.perform(.install(app))
+        #expect(model.catalog?.installed.contains(app) == true)
+        #expect(try String(contentsOf: folder.appendingPathComponent("actions"), encoding: .utf8) == "install\nuninstall\n")
+    }
+
     @Test func excludesOverlappingActionsAndReconcilesPartialUpgrades() async {
         var calls: [BrewCommand] = []
         let gate = AsyncStream<Void>.makeStream()

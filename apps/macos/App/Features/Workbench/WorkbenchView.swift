@@ -32,7 +32,7 @@ struct WorkbenchView: View {
                     .frame(width: 44, height: 44).accessibilityHidden(true)
                 Text("CloakTools").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
             }
-            SidebarSearchField(query: $navigation.query)
+            WorkbenchSearchField(query: $navigation.query, prompt: "Find a tool")
                 .fixedSize(horizontal: false, vertical: true)
                 .focused($searchFocused)
         }
@@ -261,34 +261,5 @@ struct WorkbenchView: View {
         case .languageSettings: settings(.developer)
         case .homebrew, .templates, .savedSets, .presets, .recipes, .openLink, .testLink: navigation.show(tool)
         }
-    }
-}
-
-private struct SidebarSearchField: NSViewRepresentable {
-    @Binding var query: String
-
-    func makeCoordinator() -> Coordinator { Coordinator(query: $query) }
-
-    func makeNSView(context: Context) -> NSSearchField {
-        let field = NSSearchField()
-        field.placeholderString = "Find a tool"
-        field.setAccessibilityLabel("Find a tool")
-        field.controlSize = .large
-        field.sendsSearchStringImmediately = true
-        field.target = context.coordinator
-        field.action = #selector(Coordinator.searchChanged(_:))
-        field.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        return field
-    }
-
-    func updateNSView(_ field: NSSearchField, context: Context) {
-        if field.stringValue != query { field.stringValue = query }
-    }
-
-    @MainActor final class Coordinator: NSObject {
-        @Binding var query: String
-        init(query: Binding<String>) { _query = query }
-
-        @objc func searchChanged(_ field: NSSearchField) { query = field.stringValue }
     }
 }

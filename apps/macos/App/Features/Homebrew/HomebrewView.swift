@@ -3,12 +3,18 @@ import SwiftUI
 
 struct HomebrewView: View {
     @Bindable var model: HomebrewModel
+    private enum Page { case maintenance, packages }
+    @State private var page = Page.maintenance
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         Group {
             if model.executable != nil {
-                installed
+                if page == .maintenance {
+                    installed
+                } else {
+                    HomebrewPackagesView(model: model)
+                }
             } else if model.hasLoaded {
                 ContentUnavailableView {
                     Label("Install Homebrew", systemImage: "shippingbox")
@@ -21,6 +27,18 @@ struct HomebrewView: View {
                 }
             } else {
                 ProgressView("Looking for Homebrew…")
+            }
+        }
+        .toolbar {
+            if model.executable != nil {
+                ToolbarItem(placement: .principal) {
+                    Picker("Homebrew section", selection: $page) {
+                        Text("Maintenance").tag(Page.maintenance)
+                        Text("Packages").tag(Page.packages)
+                    }
+                    .pickerStyle(.tabs).labelsHidden()
+                }
+                .sharedBackgroundVisibility(.visible)
             }
         }
         .onAppear { Task { await model.open() } }
@@ -49,7 +67,7 @@ struct HomebrewView: View {
                         }
                     }
                     if let activity = model.activity, [.load, .check, .upgrade].contains(activity) {
-                        OperationFeedback(activity: activity.rawValue)
+                        OperationFeedback(activity: activity.label)
                     } else {
                         HStack {
                             if (model.updates?.availableCount ?? 0) > 0 {
@@ -77,7 +95,7 @@ struct HomebrewView: View {
                         Label(result, systemImage: "checkmark.circle").font(.callout)
                     }
                     if let activity = model.activity, [.preview, .clean].contains(activity) {
-                        OperationFeedback(activity: activity.rawValue)
+                        OperationFeedback(activity: activity.label)
                     } else {
                         Button("Preview Cleanup…") { perform(.preview) }
                             .modifier(DialogActionStyle()).disabled(model.activity != nil)
@@ -85,14 +103,10 @@ struct HomebrewView: View {
                 }
                 .padding(.vertical, 4)
             }
-            if let error = model.errorTitle {
-                Section {
-                    OperationFeedback(error: error)
-                    DisclosureGroup("Homebrew details") {
-                        Text(model.errorDetail).font(.callout.monospaced()).textSelection(.enabled)
-                    }
-                }
+            if let activity = model.activity, ![.load, .check, .upgrade, .preview, .clean].contains(activity) {
+                Section { OperationFeedback(activity: activity.label) }
             }
+            if model.errorTitle != nil { Section { HomebrewFailureView(model: model) } }
         }
         .formStyle(.grouped)
         .sheet(item: $model.review) { review in
