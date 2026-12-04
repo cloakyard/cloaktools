@@ -26,7 +26,7 @@ public struct BrewUpdates: Decodable, Equatable, Sendable {
 }
 
 public enum BrewCommand: Equatable, Sendable {
-    case outdated, update, upgrade, previewCleanup, cleanup
+    case outdated, update, upgrade, previewCleanup, cleanup, storageSizes, advisories
 
     case available(BrewPackageKind), installed(BrewPackageKind)
     case install(BrewPackageID), uninstall(BrewPackageID)
@@ -53,6 +53,8 @@ public enum BrewCommand: Equatable, Sendable {
         case .install(let package): ["install", package.kind.flag, "--", package.name]
         case .uninstall(let package): ["uninstall", package.kind.flag, "--", package.name]
         case .outdated: ["outdated", "--json=v2"]
+        case .storageSizes: ["info", "--sizes"]
+        case .advisories: ["vulns", "--json"]
         case .update: ["update"]
         case .upgrade: ["upgrade"]
         case .previewCleanup: ["cleanup", "--scrub", "--dry-run"]
@@ -62,7 +64,7 @@ public enum BrewCommand: Equatable, Sendable {
 
     var outputLimit: Int {
         switch self {
-        case .outdated, .available, .installed, .info, .dependents, .previewDependencies, .services,
+        case .advisories, .storageSizes, .outdated, .available, .installed, .info, .dependents, .previewDependencies, .services,
              .taps, .exportTaps, .requestedFormulae: 4_194_304
         default: 32_768
         }
@@ -96,6 +98,21 @@ public enum Homebrew {
     /// Keep subprocess output in memory. Drain both pipes even after the display limit
     /// so a long upgrade or a noisy tap cannot block waiting for a pipe reader.
     public static func run(_ command: BrewCommand, at executable: URL) async throws -> String {
+        let result = try await capture(command, at: executable)
+        guard result.status == 0 else {
+            let detail = result.diagnostic.isEmpty ? result.output : result.diagnostic
+            throw BrewError(detail.isEmpty ? "Homebrew stopped with exit code \(result.status)." : String(detail.suffix(2_000)))
+        }
+        return result.output
+    }
+
+    public static func checkAdvisories(at executable: URL) async throws -> BrewAdvisoryReport {
+        let result = try await capture(.advisories, at: executable)
+        return try BrewAdvisoryReport(output: result.output, diagnostic: result.diagnostic, status: result.status)
+    }
+
+    private static func capture(_ command: BrewCommand, at executable: URL) async throws
+        -> (output: String, diagnostic: String, status: Int32) {
         let process = Process()
         process.executableURL = executable
         process.arguments = command.arguments
@@ -131,11 +148,7 @@ public enum Homebrew {
         var status: Int32 = -1
         for await code in exit.stream { status = code }
         let (output, diagnostic) = try await (stdout, stderr)
-        guard status == 0 else {
-            let detail = diagnostic.isEmpty ? output : diagnostic
-            throw BrewError(detail.isEmpty ? "Homebrew stopped with exit code \(status)." : String(detail.suffix(2_000)))
-        }
-        return output
+        return (output, diagnostic, status)
     }
 
     private static func readTail(_ handle: FileHandle, limit: Int) async throws -> String {

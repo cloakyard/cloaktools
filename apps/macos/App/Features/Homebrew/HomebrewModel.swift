@@ -21,19 +21,20 @@ struct BrewCleanupReview: Identifiable {
 @MainActor @Observable
 final class HomebrewModel {
     enum Action: Equatable {
-        case load, check, upgrade, preview, clean, packages
+        case load, check, upgrade, preview, clean, packages, storage, advisories
         case install(BrewPackageID), uninstall(BrewPackageID)
         case upgradePackage(BrewPackageID), previewDependencies, removeDependencies
         case service(BrewServiceAction, BrewPackageID)
         case importBrewfile(URL), exportBrewfile(URL), restore
 
-        enum Area { case updates, cleanup, brewfile, services, packages }
+        enum Area { case updates, cleanup, brewfile, services, packages, reports }
         var area: Area {
             switch self {
             case .load, .check, .upgrade, .upgradePackage: .updates
             case .preview, .clean, .previewDependencies, .removeDependencies: .cleanup
             case .importBrewfile, .exportBrewfile, .restore: .brewfile
             case .service: .services
+            case .storage, .advisories: .reports
             case .packages, .install, .uninstall: .packages
             }
         }
@@ -47,6 +48,8 @@ final class HomebrewModel {
             case .importBrewfile: "Comparing Brewfile with this Mac…"
             case .exportBrewfile: "Exporting Brewfile…"
             case .restore: "Restoring missing items…"
+            case .storage: "Measuring package files…"
+            case .advisories: "Checking installed formulae…"
             case .load: "Reading installed packages…"
             case .check: "Refreshing Homebrew and checking for updates…"
             case .upgrade: "Updating packages…"
@@ -66,6 +69,8 @@ final class HomebrewModel {
             case .importBrewfile: "Couldn’t read this Brewfile."
             case .exportBrewfile: "Couldn’t export the Brewfile."
             case .restore: "Restore stopped. Import the Brewfile again to review what remains."
+            case .storage: "Couldn’t measure package storage."
+            case .advisories: "Couldn’t check security advisories."
             case .load: "Couldn’t read the package list."
             case .check: "Couldn’t check for updates."
             case .upgrade: "Homebrew couldn’t finish updating. If a package needs administrator approval, run brew upgrade in Terminal."
@@ -79,6 +84,7 @@ final class HomebrewModel {
     }
 
     private let locate: () -> URL?
+    private let scanAdvisories: (URL) async throws -> BrewAdvisoryReport
     private let run: (BrewCommand, URL) async throws -> String
     private(set) var executable: URL?
     private(set) var hasLoaded = false
@@ -91,6 +97,9 @@ final class HomebrewModel {
     private(set) var cleanupResult: String?
     private(set) var catalog: BrewCatalog?
     private(set) var packageNotice: String?
+    private(set) var storage: BrewStorageReport?
+    private(set) var cleanupEstimate: Int64?
+    private(set) var advisoryReport: BrewAdvisoryReport?
     var review: BrewCleanupReview?
     var dependencyReview: BrewDependencyReview?
     var restoreReview: BrewRestoreReview?
@@ -101,9 +110,11 @@ final class HomebrewModel {
     private(set) var serviceError: String?
     private var serviceRead = UUID()
 
-    init(locate: @escaping () -> URL? = Homebrew.executable,
+    init(scanAdvisories: @escaping (URL) async throws -> BrewAdvisoryReport = Homebrew.checkAdvisories,
+         locate: @escaping () -> URL? = Homebrew.executable,
          run: @escaping (BrewCommand, URL) async throws -> String = Homebrew.run) {
         self.locate = locate
+        self.scanAdvisories = scanAdvisories
         self.run = run
     }
 
@@ -116,6 +127,9 @@ final class HomebrewModel {
         let location = locate()
         let changed = executable != location
         if changed {
+            storage = nil
+            cleanupEstimate = nil
+            advisoryReport = nil
             services = []
             serviceRead = UUID()
             serviceError = nil
@@ -193,6 +207,17 @@ final class HomebrewModel {
                 } else {
                     didUpgrade = true
                 }
+            case .storage:
+                storage = nil
+                cleanupEstimate = nil
+                storage = try await BrewStorageReport(output: run(.storageSizes, location))
+                if let preview = try? await run(.previewCleanup, location) {
+                    cleanupEstimate = preview.isEmpty ? 0 : BrewCleanupReview(output: preview).estimate.flatMap(BrewStorageReport.byteCount(in:))
+                }
+            case .advisories:
+                advisoryReport = nil
+                advisoryReport = try await scanAdvisories(location)
+                updates = try? await readUpdates(at: location)
             case .packages:
                 catalog = try await readCatalog(at: location)
             case .install(let package), .uninstall(let package):
@@ -333,6 +358,16 @@ extension HomebrewModel {
     private func canUpgrade(_ package: BrewPackageID) -> Bool {
         let list = package.kind == .formula ? updates?.formulae : updates?.casks
         return list?.contains { $0.name == package.name && $0.pinned != true } == true
+    }
+
+    func updateAndRecheckAdvisories(_ package: BrewPackageID) async -> String? {
+        guard activity == nil, package.kind == .formula, canUpgrade(package),
+              advisoryReport?.affected.contains(where: { $0.formula == package.name }) == true else { return nil }
+        await perform(.upgradePackage(package))
+        let problem = errorTitle.map { $0 + " " + errorDetail }
+        // Even a partial upgrade can change the installed versions.
+        await perform(.advisories)
+        return problem
     }
 
     func details(for package: BrewPackageID) async throws -> BrewPackageDetails {

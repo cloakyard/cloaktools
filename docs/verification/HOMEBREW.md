@@ -39,3 +39,11 @@ The native build, 262 core tests and 52 hosted tests passed. Coverage includes f
 In a 620 pt native fixture, switching among All Types, Formulae and Casks kept the search field at 460 pt and the glass pop-up at 112 pt, with both controls at the same positions for every choice. In the 800 pt Workbench the controls also stayed in place, at 415 pt and 112 pt respectively. The bordered fixture rendering held its position as well. Clicking near either end of the glass opened the menu. Arrow keys and Return selected Casks and retained the search query. A hosted regression test checks both control frames and all three selections.
 
 An installed formula in light appearance showed ten dependents on expansion. The Done button stayed in place when the list scrolled, and Return closed the sheet. An available cask in dark appearance showed its tap and available version. Escape returned to the filtered results. The native build, 262 core tests and 53 hosted tests passed. [Installed formula](images/homebrew-package-details.png) · [Available cask](images/homebrew-cask-details.png)
+
+## Storage breakdown and security advisories
+
+On 4 December 2026, View storage breakdown in the 800 pt Workbench measured the live installation and displayed the same package totals as Homebrew’s size report, alongside its cleanup estimate. A light native fixture opened details for a ranked formula and expanded ten installed dependents. [Storage breakdown](images/homebrew-storage.png)
+
+The dark fixture put the highest severity first, opened the advisory disclosure and exposed its OSV link. Expanding coverage named the skipped formula. The pinned formula showed its available version, while the eligible formula offered Update & Recheck. Running that action refreshed the scan and retained its incomplete coverage notice. Homebrew 7.0.19 also produced a complete OSV report for a disposable Brewfile containing one public, uninstalled formula. The app parser read that report. Updates and partial failures used fixtures. [Security advisories](images/homebrew-security.png)
+
+The native build, 265 core tests and 55 hosted tests passed. Tests cover ranked storage, incomplete or malformed output, unavailable cleanup estimates, advisory exit codes and diagnostics, scan coverage, pinned formulae and rechecking after a partial upgrade.

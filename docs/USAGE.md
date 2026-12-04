@@ -95,6 +95,10 @@ Click a package name for its description, homepage, and installed and available 
 
 Under **Cleanup**, choose **Preview…** to see which cached downloads, old versions and stale files Homebrew can remove. Review the estimate and choose **Clean Up** to proceed. For installed packages, choose **Unused dependencies → Review…**. CloakTools shows the formulae Homebrew considers unused, rechecks the list when you confirm and uninstalls only the reviewed names.
 
+In **Cleanup → Storage breakdown**, choose **View…** to see Homebrew’s measured package files, an estimate for cache cleanup, and packages ranked by size. Click a package to open its details and see installed formula dependents. Cask sizes reflect files Homebrew measures in its Caskroom. Preview cache cleanup separately before deleting anything.
+
+Choose **Security advisories → Check…** for an online OSV check of installed formulae. Expand a formula to read its advisories and severity. If the local catalog offers an eligible update, **Update & Recheck** updates that formula and checks the installation again. Pinned formulae stay pinned. Expand **Incomplete coverage** to see skipped formulae or entries assessed using a current recipe. Casks are outside the scan. [Homebrew advisory coverage](https://docs.brew.sh/Homebrew-Vulnerability-Management)
+
 **Brewfile → Export…** saves requested formulae, installed casks and taps to a portable package list. On another Mac, choose **Import…**, review **To add** and **Already on this Mac**, then add the missing items. Import accepts quoted `brew`, `cask` and `tap` entries and comments. It reports unsupported entries, package options or Ruby expressions before making changes. If a restore stops partway through, importing the file again compares it against the current installation.
 
 Expand **Background services** to view services available to your Homebrew user. Choose **Manage** beside a service to start, stop or restart it. Starting or restarting registers it for login, and stopping unregisters it. [Homebrew command reference](https://docs.brew.sh/Manpage)

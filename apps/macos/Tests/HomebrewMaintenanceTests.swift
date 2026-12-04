@@ -131,3 +131,58 @@ struct HomebrewMaintenanceTests {
         #expect(model.services.first?.status == "none" && changes == [.start,.restart,.stop])
     }
 }
+
+extension HomebrewMaintenanceTests {
+    @Test func storageIsOnDemandAndASeparateCleanupFailurePreservesSizes() async throws {
+        var calls: [BrewCommand] = []
+        var estimateFails = false
+        let model = HomebrewModel(locate: { executable }) { command, _ in
+            calls.append(command)
+            switch command {
+            case .outdated: return empty
+            case .storageSizes: return "==> Formulae sizes:\none 20KB\nTotal 20KB"
+            case .previewCleanup:
+                if estimateFails { throw CocoaError(.fileReadUnknown) }
+                return "This operation would free approximately 5MB of disk space."
+            default: throw CocoaError(.fileReadUnknown)
+            }
+        }
+        await model.open()
+        #expect(calls == [.outdated])
+        await model.perform(.storage)
+        #expect(model.storage?.totalBytes == 20_000 && model.cleanupEstimate == 5_000_000)
+        estimateFails = true
+        await model.perform(.storage)
+        #expect(model.storage?.packages.first?.id.name == "one" && model.cleanupEstimate == nil)
+        #expect(model.errorTitle == nil && !calls.contains(.cleanup))
+    }
+
+    @Test func advisoryCheckIsOnDemandAndRechecksAfterPartialUpgrade() async throws {
+        var scans = 0
+        var upgrades = 0
+        let formula = try #require(BrewPackageID(name: "demo", kind: .formula))
+        let pinned = try #require(BrewPackageID(name: "pinned", kind: .formula))
+        let updates = #"{"formulae":[{"name":"demo","installed_versions":["1"],"current_version":"2"},{"name":"pinned","installed_versions":["1"],"current_version":"2","pinned":true}],"casks":[]}"#
+        let model = HomebrewModel(scanAdvisories: { _ in
+            scans += 1
+            let findings = scans == 1 ? #"[{"formula":"demo","version":"1","vulnerabilities":[{"id":"A","severity":"HIGH"}]},{"formula":"pinned","version":"1","vulnerabilities":[{"id":"B","severity":"MEDIUM"}]}]"# : "[]"
+            return try BrewAdvisoryReport(output: """
+                {"complete":true,"checked":2,"findings":\(findings),"skipped_formulae":[],"outdated_without_sbom":[],"unscanned_formulae":{}}
+                """, diagnostic: "", status: scans == 1 ? 1 : 0)
+        }, locate: { executable }) { command, _ in
+            switch command {
+            case .outdated: return updates
+            case .upgradePackage: upgrades += 1; throw CocoaError(.fileWriteNoPermission)
+            default: throw CocoaError(.fileReadUnknown)
+            }
+        }
+        await model.open()
+        #expect(scans == 0 && model.advisoryReport == nil)
+        await model.perform(.advisories)
+        #expect(model.advisoryReport?.affected.count == 2)
+        #expect(await model.updateAndRecheckAdvisories(pinned) == nil)
+        #expect(upgrades == 0 && scans == 1)
+        #expect(await model.updateAndRecheckAdvisories(formula) != nil)
+        #expect(upgrades == 1 && scans == 2 && model.advisoryReport?.affected.isEmpty == true)
+    }
+}

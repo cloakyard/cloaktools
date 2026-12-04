@@ -5,6 +5,7 @@ struct HomebrewView: View {
     @Bindable var model: HomebrewModel
     private enum Page { case maintenance, packages }
     @State private var page = Page.maintenance
+    @State private var report: BrewReportKind?
     @State private var packageQuery = ""
     @State private var packageKind: BrewPackageKind?
     @Environment(\.scenePhase) private var scenePhase
@@ -96,6 +97,7 @@ struct HomebrewView: View {
                 }
             }
             Section("Cleanup") {
+                reportRow(.storage, title: "Storage breakdown", subtitle: "Largest packages and estimated cleanup space.", button: "View…")
                 LabeledContent {
                     Button("Preview…") { perform(.preview) }
                         .buttonStyle(.bordered).buttonBorderShape(.capsule)
@@ -120,6 +122,9 @@ struct HomebrewView: View {
                     Label(message, systemImage: "info.circle").font(.callout)
                 }
             }
+            Section("Security") {
+                reportRow(.security, title: "Security advisories", subtitle: "Check installed formula versions with OSV online.", button: "Check…")
+            }
             HomebrewMaintenanceSections(model: model)
             if let activity = model.activity, activity.area == .packages {
                 Section { OperationFeedback(activity: activity.label) }
@@ -127,6 +132,9 @@ struct HomebrewView: View {
         }
         .formStyle(.grouped)
         .task(id: model.executable) { await model.refreshServices() }
+        .sheet(item: $report) { kind in
+            BrewReportView(model: model, kind: kind)
+        }
         .sheet(item: $model.dependencyReview) { review in
             BrewDependencyReviewView(model: model, review: review)
         }
@@ -157,6 +165,18 @@ struct HomebrewView: View {
                 }
             }
             .padding(20).frame(width: 460).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func reportRow(_ kind: BrewReportKind, title: LocalizedStringKey, subtitle: LocalizedStringKey, button: LocalizedStringKey) -> some View {
+        LabeledContent {
+            Button(button) { report = kind }
+                .buttonStyle(.bordered).buttonBorderShape(.capsule)
+                .disabled(model.activity != nil)
+                .accessibilityLabel(kind == .storage ? "View storage breakdown" : "Check security advisories")
+        } label: {
+            Text(title)
+            Text(subtitle)
         }
     }
 
