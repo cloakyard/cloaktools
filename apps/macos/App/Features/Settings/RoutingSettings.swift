@@ -144,7 +144,7 @@ struct OneTimeLink: View {
         VStack(alignment: .leading, spacing: 14) {
             DialogHeading(title: "Open a link once", subtitle: "Choose an app, bypassing rules and fallback.", symbol: "arrow.up.forward.app")
             TextField("https://example.com or mailto:…", text: $raw, axis: .vertical)
-                .lineLimit(2...3).textFieldStyle(.roundedBorder).accessibilityLabel("Link to open once")
+                .lineLimit(2...3).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).accessibilityLabel("Link to open once")
             if let error { Text(error).foregroundStyle(.red).font(.callout) }
             DialogFooter {
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction).modifier(DialogActionStyle())
@@ -170,7 +170,7 @@ struct RuleEditor: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     VStack(spacing: 12) {
-                        TextField("Rule name", text: $draft.name).textFieldStyle(.roundedBorder).accessibilityLabel("Rule name")
+                        TextField("Rule name", text: $draft.name).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).accessibilityLabel("Rule name")
                         Picker("Link type", selection: $draft.role) { Text("Web").tag(LinkRole.web); Text("Email").tag(LinkRole.email) }.pickerStyle(.segmented)
                         Picker("Open in", selection: $draft.destinationBundleID) {
                             Text("Choose an app").tag("")
@@ -196,7 +196,7 @@ struct RuleEditor: View {
                                     Button { draft.conditions.removeAll { $0.id == condition.id } } label: { Image(systemName: "minus.circle") }
                                         .buttonStyle(.borderless).disabled(draft.conditions.count == 1).help("Remove condition").accessibilityLabel("Remove condition")
                                 }
-                                TextField(condition.field.hint, text: $condition.value).textFieldStyle(.roundedBorder)
+                                TextField(condition.field.hint, text: $condition.value).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle)
                                     .accessibilityLabel(condition.field.title)
                             }
                         }
@@ -251,8 +251,8 @@ struct LinkTester: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Web or email link").font(.caption).foregroundStyle(.secondary)
                 TextField("https://example.com", text: $raw, axis: .vertical).lineLimit(2...3)
-                    .textFieldStyle(.roundedBorder).accessibilityLabel("Link to test")
-                TextField("Simulated source bundle ID (optional)", text: $source).textFieldStyle(.roundedBorder)
+                    .textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).accessibilityLabel("Link to test")
+                TextField("Simulated source bundle ID (optional)", text: $source).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle)
                     .accessibilityLabel("Simulated source bundle identifier")
                 Toggle("Bypass rules and fallback", isOn: $bypass).controlSize(.small)
             }.modifier(DialogCard())

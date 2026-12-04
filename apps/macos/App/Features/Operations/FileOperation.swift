@@ -50,7 +50,7 @@ final class FileOperation: Identifiable {
     func chooseDestination() {
         let panel = NSOpenPanel(); panel.title = "Choose output folder"; panel.prompt = "Choose Folder"
         panel.directoryURL = destination; panel.canChooseFiles = false; panel.canChooseDirectories = true
-        if panel.runModal() == .OK, let folder = panel.url { destination = folder; error = nil }
+        panel.chooseURL { [self] folder in destination = folder; error = nil }
     }
     private func prepareImage(_ url: URL) {
         preparing = true
@@ -145,7 +145,7 @@ struct OperationView: View {
                                 Text("Name").foregroundStyle(.secondary)
                                 HStack(spacing: 6) {
                                     TextField("Name", text: $operation.name)
-                                        .textFieldStyle(.roundedBorder).focused($nameFocused)
+                                        .textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).focused($nameFocused)
                                         .accessibilityLabel("File name, without extension")
                                     Text(".\(operation.source.fileExtension)").foregroundStyle(.secondary).font(.callout.monospaced())
                                 }

@@ -21,7 +21,7 @@ struct FolderRuleSettings: View {
             }
         }
         Button("Add Folder Rule…") {
-            if let url = chooseFinderFolder("Choose a folder to watch", prompt: "Choose Folder") { edit = .init(folder: url) }
+            chooseFinderFolder("Choose a folder to watch", prompt: "Choose Folder") { url in edit = .init(folder: url) }
         }
         if model.preferences.optimizeCopiedImages || !model.preferences.folderRules.isEmpty || model.preferences.automationPaused {
             Button(model.preferences.automationPaused ? "Resume Automation" : "Pause Automation") {
@@ -44,7 +44,7 @@ private struct FolderRuleEditor: View {
             DialogHeading(title: "Folder rule", subtitle: "Choose which new files to process.", symbol: "folder.badge.gearshape")
             LabeledContent("Folder") {
                 Button(draft.folder.lastPathComponent) {
-                    if let folder = chooseFinderFolder("Choose a folder to watch", startingAt: draft.folder) { draft.folder = folder }
+                    chooseFinderFolder("Choose a folder to watch", startingAt: draft.folder) { folder in draft.folder = folder }
                 }.help(draft.folder.path)
             }
             Picker("File type", selection: $draft.kind) {

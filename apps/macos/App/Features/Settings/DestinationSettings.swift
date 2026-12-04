@@ -94,7 +94,7 @@ struct DestinationEditor: View {
                 }.frame(maxWidth: .infinity).padding(10)
             }.scrollBounceBehavior(.basedOnSize)
                 .background(Color(nsColor: .controlBackgroundColor), in: .rect(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.08)))
+                .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.08)) }
             Text("Pins change order only. Other compatible apps stay available. These choices do not change your Mac’s defaults.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let error { Text(error).font(.callout).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
@@ -137,7 +137,7 @@ struct DestinationEditor: View {
                     Divider()
                     Button("Unpin") { draft.pinned.remove(at: index) }
                 } label: { Label("Pinned", systemImage: "pin.fill").font(.caption) }
-                    .menuStyle(.borderlessButton).fixedSize().accessibilityLabel("Pinned app actions for \(reference.name)")
+                    .menuStyle(.button).buttonStyle(.borderless).fixedSize().accessibilityLabel("Pinned app actions for \(reference.name)")
             } else {
                 Button { draft.pinned.append(reference) } label: { Image(systemName: "pin") }
                     .buttonStyle(.borderless).help("Pin \(reference.name)").accessibilityLabel("Pin \(reference.name)")

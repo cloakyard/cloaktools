@@ -3,6 +3,33 @@ import CloakToolsCore
 import SwiftUI
 import UniformTypeIdentifiers
 
+/// Accept local file URLs supplied by Finder.
+struct OptimizationDropFile: Transferable {
+    let url: URL
+
+    static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(importedContentType: .fileURL) { data in
+            guard let url = URL(dataRepresentation: data, relativeTo: nil), url.isFileURL else {
+                throw CocoaError(.fileReadUnsupportedScheme)
+            }
+            return Self(url: url)
+        }
+    }
+}
+
+extension View {
+    func optimizationFileDrop(isEnabled: Bool = true, targeted: Binding<Bool>,
+                              perform: @escaping ([URL]) -> Void) -> some View {
+        dropDestination(for: OptimizationDropFile.self, isEnabled: isEnabled) { files, session in
+            guard isEnabled, !files.isEmpty, files.count == session.itemsCount else { return }
+            perform(files.map(\.url))
+        }
+        .onDropSessionUpdated { session in
+            targeted.wrappedValue = isEnabled && (session.phase == .entering || session.phase == .active)
+        }
+    }
+}
+
 struct OptimizationDragHandle: View {
     let result: OptimizedMedia
     var body: some View {

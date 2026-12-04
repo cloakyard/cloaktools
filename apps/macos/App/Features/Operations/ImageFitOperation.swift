@@ -118,7 +118,7 @@ final class ImageFitOperation: Identifiable {
     func chooseDestination() {
         let panel = NSOpenPanel(); panel.title = "Choose output folder"; panel.prompt = "Choose Folder"
         panel.directoryURL = destination; panel.canChooseFiles = false; panel.canChooseDirectories = true
-        if panel.runModal() == .OK, let folder = panel.url { destination = folder; error = nil }
+        panel.chooseURL { [self] folder in destination = folder; error = nil }
     }
     func cancel() { stopping = true; preparation?.cancel(); fitting?.cancel(); publication?.cancel() }
     func open() {
@@ -234,15 +234,15 @@ struct ImageFitView: View {
                 GridRow {
                     Text("Maximum size").foregroundStyle(.secondary)
                     TextField("e.g. under 2 MB", text: $operation.draft.sizeLimit)
-                        .textFieldStyle(.roundedBorder).accessibilityLabel("Maximum file size")
+                        .textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).accessibilityLabel("Maximum file size")
                         .help("Enter a limit such as 500 KB or under 2 MB. A number alone means KB.")
                 }
                 GridRow {
                     Text("Fit within").foregroundStyle(.secondary)
                     HStack(spacing: 6) {
-                        TextField("1600", text: $operation.draft.width).textFieldStyle(.roundedBorder).accessibilityLabel("Maximum width in pixels")
+                        TextField("1600", text: $operation.draft.width).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).accessibilityLabel("Maximum width in pixels")
                         Text("×").foregroundStyle(.secondary)
-                        TextField("1600", text: $operation.draft.height).textFieldStyle(.roundedBorder).accessibilityLabel("Maximum height in pixels")
+                        TextField("1600", text: $operation.draft.height).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).accessibilityLabel("Maximum height in pixels")
                         Text("px").foregroundStyle(.secondary)
                     }
                 }

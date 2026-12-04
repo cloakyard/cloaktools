@@ -78,9 +78,11 @@ final class SubtitleOperation {
     }
 
     func chooseAnotherFile() {
-        guard !busy, media == nil, let file = chooseMediaSource(title: "Generate subtitles") else { return }
-        url = file
-        prepare()
+        guard !busy, media == nil else { return }
+        chooseMediaSource(title: "Generate subtitles") { [self] file in
+            url = file
+            prepare()
+        }
     }
 
     func prepare() {
@@ -168,8 +170,12 @@ final class SubtitleOperation {
     }
 
     func export() {
-        guard !busy, canExport, output == nil,
-              let folder = chooseFinderFolder("Save subtitles to…", startingAt: url.deletingLastPathComponent()) else { return }
+        guard !busy, canExport, output == nil else { return }
+        chooseFinderFolder("Save subtitles to…", startingAt: url.deletingLastPathComponent(), selected: save)
+    }
+
+    private func save(in folder: URL) {
+        guard !busy, canExport, output == nil else { return }
         var tracks = translations.filter { selected.contains($0.key) }
         if includeOriginal { tracks[sourceCode] = cues }
         let snapshot = tracks, sourceURL = url

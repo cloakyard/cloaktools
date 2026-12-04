@@ -12,13 +12,9 @@ private func chooseIndex(_ titles: [String], heading: String, detail: String) as
     alert.accessoryView = picker
     alert.addButton(withTitle: "Continue")
     alert.addButton(withTitle: "Cancel")
+    let owner = WindowPresentation.owner
     NSApp.activate()
-    let response: NSApplication.ModalResponse
-    if let window = NSApp.keyWindow ?? NSApp.mainWindow, window.attachedSheet == nil {
-        response = await alert.beginSheetModal(for: window)
-    } else {
-        response = alert.runModal()
-    }
+    let response = await alert.present(for: owner)
     guard response == .alertFirstButtonReturn else { return nil }
     return picker.indexOfSelectedItem
 }

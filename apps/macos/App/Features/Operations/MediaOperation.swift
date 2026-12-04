@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 import CloakToolsCore
 
 @MainActor
-func chooseMediaSource(title: String) -> URL? {
+func chooseMediaSource(title: String, selected: @escaping (URL) -> Void) {
     let panel = NSOpenPanel()
     panel.title = title
     panel.prompt = "Choose Media"
@@ -13,7 +13,7 @@ func chooseMediaSource(title: String) -> URL? {
     panel.allowsMultipleSelection = false
     panel.canChooseDirectories = false
     panel.message = "Choose a local movie or audio file, up to 1 GB and 30 minutes."
-    return panel.runModal() == .OK ? panel.url : nil
+    panel.chooseURL(selected)
 }
 
 @MainActor @Observable
@@ -72,7 +72,7 @@ final class MediaOperation: Identifiable {
     func chooseDestination() {
         let panel = NSOpenPanel(); panel.title = "Export media to…"; panel.prompt = "Choose Folder"
         panel.directoryURL = destination; panel.canChooseFiles = false; panel.canChooseDirectories = true
-        if panel.runModal() == .OK, let folder = panel.url { destination = folder }
+        panel.chooseURL { [self] folder in destination = folder }
     }
     func export() {
         guard !busy, output == nil, let source, compatibilityError == nil else { return }
@@ -166,7 +166,7 @@ struct MediaOperationView: View {
                                 Text(operation.preset.detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                                 HStack(spacing: 8) {
                                     Text("Name").foregroundStyle(.secondary)
-                                    TextField("File name", text: $operation.name).textFieldStyle(.roundedBorder).accessibilityLabel("Export file name, without extension")
+                                    TextField("File name", text: $operation.name).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).accessibilityLabel("Export file name, without extension")
                                     Text(".\(operation.preset.fileExtension)").foregroundStyle(.secondary)
                                 }
                             }.modifier(DialogCard()).disabled(operation.busy)

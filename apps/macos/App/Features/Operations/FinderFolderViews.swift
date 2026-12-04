@@ -55,7 +55,7 @@ struct StructureReviewView: View {
                          task: review.task, output: review.output, close: close) {
             if let structure = review.structure, !structure.paths.isEmpty {
                 LabeledContent("New folder name") {
-                    TextField("Folder name", text: $review.name).textFieldStyle(.roundedBorder).accessibilityLabel("New folder name")
+                    TextField("Folder name", text: $review.name).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).accessibilityLabel("New folder name")
                 }.disabled(review.output != nil)
                 HStack {
                     Text("\(review.selection.count) of \(structure.paths.count) subfolders selected").font(.subheadline)
@@ -73,7 +73,7 @@ struct StructureReviewView: View {
                 }.disabled(review.output != nil)
                 if review.output == nil {
                     DestinationRow(folder: review.destination) {
-                        if let url = chooseFinderFolder("Choose where to create the new folder", startingAt: review.destination) { review.destination = url }
+                        chooseFinderFolder("Choose where to create the new folder", startingAt: review.destination) { url in review.destination = url }
                     }
                 }
             } else {
@@ -113,7 +113,7 @@ struct SharingReviewView: View {
                          task: review.task, output: review.output, close: close) {
             if review.output == nil && !review.files.isEmpty {
                 LabeledContent("New folder name") {
-                    TextField("Folder name", text: $review.name).textFieldStyle(.roundedBorder).accessibilityLabel("New folder name")
+                    TextField("Folder name", text: $review.name).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).accessibilityLabel("New folder name")
                 }
                 HStack {
                     Text("Files (\(review.files.count))").font(.headline)
@@ -128,7 +128,7 @@ struct SharingReviewView: View {
                 List($review.files) { $file in
                     HStack {
                         VStack(alignment: .leading, spacing: 3) {
-                            TextField("Copy name", text: $file.name).textFieldStyle(.roundedBorder)
+                            TextField("Copy name", text: $file.name).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle)
                                 .accessibilityLabel("Copy name for \(file.source.lastPathComponent)")
                                 .disabled(review.output != nil)
                             Text((file.source.path as NSString).abbreviatingWithTildeInPath)
@@ -151,7 +151,7 @@ struct SharingReviewView: View {
                     .modifier(DialogActionStyle(prominent: true)).keyboardShortcut(.defaultAction)
             } else if review.output == nil {
                 Button("Save Copies…") {
-                    if let folder = chooseFinderFolder("Choose where to save “\(review.name)”", prompt: "Save Copies") { review.save(in: folder) }
+                    chooseFinderFolder("Choose where to save “\(review.name)”", prompt: "Save Copies") { folder in review.save(in: folder) }
                 }.modifier(DialogActionStyle(prominent: true)).keyboardShortcut(.defaultAction)
                     .disabled(nameProblem != nil)
             }

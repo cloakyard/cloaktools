@@ -20,7 +20,7 @@ struct SmartRenameView: View {
             if hasPending {
                 LabeledContent("Naming style") {
                     TextField("Optional, e.g. short names with hyphens", text: $review.style)
-                        .textFieldStyle(.roundedBorder).accessibilityLabel("Naming style")
+                        .textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).accessibilityLabel("Naming style")
                 }
                 .disabled(review.task.busy)
                 if let unavailable {
@@ -46,7 +46,7 @@ struct SmartRenameView: View {
                         } else {
                             HStack(spacing: 3) {
                                 TextField("New name", text: $row.stem)
-                                    .textFieldStyle(.roundedBorder)
+                                    .textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle)
                                     .accessibilityLabel("New name for \(row.file.source.lastPathComponent)")
                                     .onChange(of: row.stem) { row.error = nil }
                                 if !row.file.suffix.isEmpty { Text(row.file.suffix).foregroundStyle(.secondary) }

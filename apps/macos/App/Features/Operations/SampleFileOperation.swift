@@ -66,8 +66,7 @@ final class SampleFileOperation: Identifiable {
             guard response == .OK, let folder = panel.url, let self, self.revision == revision else { return }
             self.start(.saving, work: { try SampleFiles.save(prepared, in: folder, stem: name) }) { model, url in model.savedURL = url; model.onSaved?() }
         }
-        if let window = NSApp.keyWindow { panel.beginSheetModal(for: window, completionHandler: completion) }
-        else { panel.begin(completionHandler: completion) }
+        panel.present(completion: completion)
     }
     private func start<Value: Sendable>(_ activity: Activity, work: @escaping @Sendable () throws -> Value, finish: @escaping @MainActor (SampleFileOperation, Value) -> Void) {
         cancel(); self.activity = activity; error = nil
@@ -122,12 +121,12 @@ struct SampleFileView: View {
                 HStack(spacing: 10) {
                     if operation.format.usesRecords {
                         Text("Records").foregroundStyle(.secondary)
-                        TextField("Record count", text: $operation.records).textFieldStyle(.roundedBorder).labelsHidden().frame(width: 100)
+                        TextField("Record count", text: $operation.records).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).labelsHidden().frame(width: 100)
                         Spacer()
                         Text("1–10,000 records").font(.caption).foregroundStyle(.secondary)
                     } else {
                         Text("Size").foregroundStyle(.secondary)
-                        TextField("File size", text: $operation.size).textFieldStyle(.roundedBorder).labelsHidden().frame(width: 100)
+                        TextField("File size", text: $operation.size).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).labelsHidden().frame(width: 100)
                         Picker("Size unit", selection: $operation.unit) {
                             ForEach(SampleByteUnit.allCases) { Text($0.title).tag($0) }
                         }.labelsHidden().frame(width: 100)
@@ -139,7 +138,7 @@ struct SampleFileView: View {
             }.modifier(DialogCard()).disabled(operation.busy)
             HStack(spacing: 10) {
                 Text("Name").foregroundStyle(.secondary)
-                TextField("Filename without extension", text: $operation.name).textFieldStyle(.roundedBorder).labelsHidden()
+                TextField("Filename without extension", text: $operation.name).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).labelsHidden()
                 Text(".\(operation.format.fileExtension)").font(.callout.monospaced()).foregroundStyle(.secondary)
             }.disabled(operation.busy)
             VStack(alignment: .leading, spacing: 7) {
@@ -157,7 +156,7 @@ struct SampleFileView: View {
                         }
                     }
                     .background(Color(nsColor: .textBackgroundColor)).clipShape(.rect(cornerRadius: 10))
-                    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.separator.opacity(0.6)))
+                    .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.separator.opacity(0.6)) }
                     .frame(minHeight: 110, maxHeight: .infinity)
                 Text(operation.prepared?.previewDetail ?? "Nothing is written until you choose Save File.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -192,6 +191,6 @@ struct SampleFileView: View {
                 }
             }
         }.onExitCommand(perform: dismissal.perform)
-        .padding(20).frame(minWidth: 500, minHeight: 540)
+        .padding(20).frame(minHeight: 540)
     }
 }

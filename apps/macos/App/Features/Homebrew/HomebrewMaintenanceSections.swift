@@ -84,7 +84,7 @@ struct HomebrewMaintenanceSections: View {
         panel.title = "Export Brewfile"
         panel.nameFieldStringValue = "Brewfile"
         panel.canCreateDirectories = true
-        if panel.runModal() == .OK, let url = panel.url {
+        panel.chooseURL { url in
             Task { await model.perform(.exportBrewfile(url)) }
         }
     }
@@ -95,7 +95,7 @@ struct HomebrewMaintenanceSections: View {
         panel.prompt = "Review"
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
-        if panel.runModal() == .OK, let url = panel.url {
+        panel.chooseURL { url in
             Task { await model.perform(.importBrewfile(url)) }
         }
     }
@@ -153,10 +153,14 @@ struct BrewRestoreReviewView: View {
                 }
             }
             DialogFooter {
-                Button(review.missing.isEmpty ? "Done" : "Cancel") { model.restoreReview = nil }
-                    .keyboardShortcut(review.missing.isEmpty ? .defaultAction : .cancelAction).modifier(DialogActionStyle())
-            } actions: {
                 if !review.missing.isEmpty {
+                    Button("Cancel") { model.restoreReview = nil }
+                        .keyboardShortcut(.cancelAction).modifier(DialogActionStyle())
+                }
+            } actions: {
+                if review.missing.isEmpty {
+                    DialogDoneButton { model.restoreReview = nil }
+                } else {
                     Button("Add \(review.missing.count) Missing \(review.missing.count == 1 ? "Item" : "Items")") {
                         Task { await model.perform(.restore) }
                     }

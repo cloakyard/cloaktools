@@ -38,8 +38,7 @@ final class FileListOperation: Identifiable {
             guard response == .OK, let self, self.revision == revision else { return }
             self.add(panel.urls.sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending })
         }
-        if let window = NSApp.keyWindow { panel.beginSheetModal(for: window, completionHandler: completion) }
-        else { panel.begin(completionHandler: completion) }
+        panel.present(completion: completion)
     }
     func add(_ urls: [URL]) {
         guard !busy, !urls.isEmpty else { return }
@@ -90,8 +89,7 @@ final class FileListOperation: Identifiable {
                 model.savedURL = url; model.showExport = true; model.onSaved?()
             }
         }
-        if let window = NSApp.keyWindow { panel.beginSheetModal(for: window, completionHandler: completion) }
-        else { panel.begin(completionHandler: completion) }
+        panel.present(completion: completion)
     }
     private func start<Value: Sendable>(_ activity: String, work: @escaping @Sendable () throws -> Value, finish: @escaping @MainActor (FileListOperation, Value) -> Void) {
         cancel(); self.activity = activity; error = nil
@@ -164,7 +162,7 @@ struct FileListView: View {
             }.modifier(DialogCard()).disabled(operation.busy)
             HStack {
                 Text("Name").foregroundStyle(.secondary)
-                TextField("Filename without extension", text: $operation.name).textFieldStyle(.roundedBorder).labelsHidden()
+                TextField("Filename without extension", text: $operation.name).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).labelsHidden()
                 Text(".\(operation.options.format.fileExtension)").font(.callout.monospaced()).foregroundStyle(.secondary)
             }.disabled(operation.busy)
             workspace
@@ -199,7 +197,7 @@ struct FileListView: View {
                 }
             }
         }.onExitCommand(perform: dismissal.perform)
-        .padding(20).frame(minWidth: 560, minHeight: 560)
+        .padding(20).frame(minHeight: 560)
     }
     private var workspace: some View {
         VStack(alignment: .leading, spacing: 7) {
@@ -215,7 +213,7 @@ struct FileListView: View {
                     PlainTextEditor(text: .constant(operation.prepared?.preview ?? ""), editable: false, label: "File list export preview", rejectLargeInput: {})
                         .background(Color(nsColor: .textBackgroundColor))
                 } else { itemList }
-            }.clipShape(.rect(cornerRadius: 10)).overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.separator.opacity(0.6)))
+            }.clipShape(.rect(cornerRadius: 10)).overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.separator.opacity(0.6)) }
                 .frame(minHeight: 140, maxHeight: .infinity)
             Text(footnote).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }.frame(maxHeight: .infinity)

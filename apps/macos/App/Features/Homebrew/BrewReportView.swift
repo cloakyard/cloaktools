@@ -15,6 +15,18 @@ struct BrewReportView: View {
     @State private var upgradeProblem: String?
 
     var body: some View {
+        NavigationStack {
+            report
+                .navigationDestination(item: $inspecting) { package in
+                    BrewPackageDetailsView(model: model, package: package) { dismiss() }
+                        .navigationTitle("Package Details")
+                }
+        }
+        .frame(width: 490, height: 420)
+        .task { await reload() }
+    }
+
+    private var report: some View {
         VStack(alignment: .leading, spacing: 16) {
             if kind == .storage {
                 DialogHeading(title: "Storage breakdown", subtitle: "Space used by Homebrew on this Mac", symbol: "internaldrive")
@@ -54,11 +66,7 @@ struct BrewReportView: View {
                 DialogDoneButton { dismiss() }
             }
         }
-        .padding(20).frame(width: 490, height: 420)
-        .task { await reload() }
-        .sheet(item: $inspecting) { package in
-            BrewPackageDetailsView(model: model, package: package, installed: true)
-        }
+        .padding(20)
     }
 
     private func storage(_ report: BrewStorageReport) -> some View {

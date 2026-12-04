@@ -58,8 +58,7 @@ final class QRCodeReadOperation {
             guard response == .OK, let url = panel.url, let self, self.revision == revision else { return }
             self.read(url)
         }
-        if let window = NSApp.keyWindow { panel.beginSheetModal(for: window, completionHandler: completion) }
-        else { panel.begin(completionHandler: completion) }
+        panel.present(completion: completion)
     }
     func read(_ url: URL) {
         guard !saving else { return }
@@ -90,8 +89,7 @@ final class QRCodeReadOperation {
                 model.savedURL = url; model.onSaved?()
             }
         }
-        if let window = NSApp.keyWindow { panel.beginSheetModal(for: window, completionHandler: completion) }
-        else { panel.begin(completionHandler: completion) }
+        panel.present(completion: completion)
     }
     private func start<Value: Sendable>(_ activity: String, work: @escaping @Sendable () throws -> Value, finish: @escaping @MainActor (QRCodeReadOperation, Value) -> Void) {
         cancel(); self.activity = activity; error = nil
@@ -128,13 +126,14 @@ struct QRCodeReadView: View {
                     Button("Choose Another…", action: operation.chooseImage).buttonStyle(.link).disabled(operation.busy)
                 }.font(.callout)
             }
-            HStack(alignment: .top, spacing: 14) {
+            QRWorkspaceColumns { paneHeight in
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Image").font(.callout.weight(.medium)).frame(height: 24)
-                    imagePreview
+                    imagePreview.frame(height: paneHeight == nil ? 170 : nil)
                     Text(operation.prepared.map { "\($0.width) × \($0.height) px · \($0.codes.count) \($0.codes.count == 1 ? "code" : "codes") found" } ?? "PNG, JPEG, GIF, WebP, TIFF or HEIC")
                         .font(.caption).foregroundStyle(.secondary)
-                }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                }.frame(maxWidth: .infinity).frame(height: paneHeight)
+            } second: { paneHeight in
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         Text(operation.contentKind?.rawValue ?? "Decoded text").font(.callout.weight(.medium))
@@ -161,7 +160,7 @@ struct QRCodeReadView: View {
                                 }
                             }
                             .background(Color(nsColor: .textBackgroundColor)).clipShape(.rect(cornerRadius: 10))
-                            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.separator.opacity(0.6)))
+                            .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.separator.opacity(0.6)) }
                     }
                     if operation.contentKind == .wifi {
                         if operation.revealsWiFi { Button("Hide encoded text") { operation.revealsWiFi = false }.buttonStyle(.link) }
@@ -170,12 +169,12 @@ struct QRCodeReadView: View {
                         Text(operation.selectedCode?.text.map { "\($0.utf8.count.formatted()) bytes · Selectable text" } ?? "Nothing is copied or opened automatically")
                             .font(.caption).foregroundStyle(.secondary)
                     }
-                }.frame(maxWidth: .infinity, maxHeight: .infinity)
-            }.frame(minHeight: 240, maxHeight: .infinity)
+                }.frame(maxWidth: .infinity, minHeight: 165).frame(height: paneHeight)
+            }.frame(minHeight: 160, maxHeight: .infinity)
             if operation.selectedCode?.text != nil {
                 HStack {
                     Text("Name").foregroundStyle(.secondary)
-                    TextField("Filename without extension", text: $operation.name).textFieldStyle(.roundedBorder).labelsHidden()
+                    TextField("Filename without extension", text: $operation.name).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).labelsHidden()
                     if let document = operation.selectedCode?.documentFormat {
                         Picker("File format", selection: $operation.format) {
                             Text("Plain text (.txt)").tag(QRReadFileFormat.text)
@@ -217,7 +216,7 @@ struct QRCodeReadView: View {
                 }
             }
         }.onExitCommand(perform: dismissal.perform)
-        .padding(20).frame(minWidth: 600, minHeight: 560)
+        .padding(20).frame(minHeight: 560)
     }
     private var emptyMessage: String {
         if operation.prepared == nil { return "Choose an image to read its QR codes." }
@@ -253,7 +252,7 @@ struct QRCodeReadView: View {
                     }
                 }
             }.frame(width: proxy.size.width, height: proxy.size.height)
-                .clipShape(.rect(cornerRadius: 10)).overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.separator.opacity(0.6)))
+                .clipShape(.rect(cornerRadius: 10)).overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.separator.opacity(0.6)) }
         }
     }
 }

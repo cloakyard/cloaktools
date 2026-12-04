@@ -85,8 +85,7 @@ final class QRCodeOperation: Identifiable {
                 model.savedURL = url; model.onSaved?()
             }
         }
-        if let window = NSApp.keyWindow { panel.beginSheetModal(for: window, completionHandler: completion) }
-        else { panel.begin(completionHandler: completion) }
+        panel.present(completion: completion)
     }
     private func start<Value: Sendable>(_ activity: String, work: @escaping @Sendable () throws -> Value, finish: @escaping @MainActor (QRCodeOperation, Value) -> Void) {
         cancel(); self.activity = activity; error = nil
@@ -147,6 +146,31 @@ struct QRCodeHeading: View {
         }
     }
 }
+/// The footer stays visible while the fields and preview scroll together in a narrow editor.
+struct QRWorkspaceColumns<First: View, Second: View>: View {
+    // Wide panes may fill the viewport. Stacked panes choose their own height.
+    @ViewBuilder let first: (CGFloat?) -> First
+    @ViewBuilder let second: (CGFloat?) -> Second
+
+    var body: some View {
+        GeometryReader { geometry in
+            let compact = geometry.size.width < 520
+            let layout = compact ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
+                                 : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
+            let paneHeight = compact ? nil : geometry.size.height
+            ScrollView {
+                layout {
+                    first(paneHeight)
+                    second(paneHeight)
+                }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                .padding(.horizontal, 3)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+    }
+}
+
 struct QRCodeView: View {
     @State private var imageSettings = false
     @Bindable var operation: QRCodeOperation
@@ -162,12 +186,11 @@ struct QRCodeView: View {
             Picker("Content", selection: $operation.draft.kind) {
                 ForEach(QRContentKind.allCases) { Text($0.rawValue).tag($0) }
             }.fixedSize().disabled(operation.busy)
-            HStack(alignment: .top, spacing: 18) {
-                ScrollView {
-                    QRContentForm(operation: operation).id(operation.draft.kind)
-                        .padding(.trailing, 5).padding(.vertical, 3)
-                }.scrollBounceBehavior(.basedOnSize)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity).disabled(operation.busy)
+            QRWorkspaceColumns { _ in
+                QRContentForm(operation: operation).id(operation.draft.kind)
+                    .padding(.vertical, 3)
+                    .disabled(operation.busy)
+            } second: { paneHeight in
                 VStack(spacing: 8) {
                     Text("Preview").font(.callout.weight(.medium))
                     ZStack {
@@ -181,8 +204,8 @@ struct QRCodeView: View {
                                 .accessibilityLabel("QR preview is empty")
                         }
                     }
-                    .aspectRatio(1, contentMode: .fit).frame(maxWidth: 245, maxHeight: 245)
-                    .clipShape(.rect(cornerRadius: 10)).overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.separator.opacity(0.6)))
+                    .aspectRatio(1, contentMode: .fit).frame(maxWidth: paneHeight == nil ? 124 : 245, maxHeight: paneHeight == nil ? 124 : 245)
+                    .clipShape(.rect(cornerRadius: 10)).overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.separator.opacity(0.6)) }
                     if let result = operation.prepared {
                         Text("\(result.width) × \(result.width) px · PNG · \(result.png.count.formatted()) bytes")
                             .font(.caption).foregroundStyle(.secondary)
@@ -207,7 +230,7 @@ struct QRCodeView: View {
             if operation.prepared != nil {
                 HStack {
                     Text("Name").foregroundStyle(.secondary)
-                    TextField("Filename without extension", text: $operation.name).textFieldStyle(.roundedBorder).accessibilityLabel("PNG filename")
+                    TextField("Filename without extension", text: $operation.name).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).accessibilityLabel("PNG filename")
                     Text(".png").font(.callout.monospaced()).foregroundStyle(.secondary)
                 }.disabled(operation.busy)
             }
@@ -239,6 +262,6 @@ struct QRCodeView: View {
                 }
             }
         }.onExitCommand(perform: dismissal.perform)
-        .padding(20).frame(minWidth: 600, minHeight: 560)
+        .padding(20).frame(minHeight: 560)
     }
 }

@@ -48,12 +48,8 @@ struct OptimizationView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(.background.secondary, in: .rect(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(targeted ? Color.accentColor : .secondary.opacity(0.25)))
-            .dropDestination(for: URL.self) { urls, _ in
-                guard !review.task.busy, urls.allSatisfy(\.isFileURL) else { return false }
-                review.add(urls)
-                return true
-            } isTargeted: { targeted = $0 }
+            .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(targeted ? Color.accentColor : .secondary.opacity(0.25)) }
+            .optimizationFileDrop(isEnabled: !review.task.busy, targeted: $targeted, perform: review.addSelectedFiles)
             DisclosureGroup("Export options", isExpanded: $advanced) {
                 ScrollView {
                     if let steps = review.options.steps {
@@ -172,7 +168,7 @@ struct OptimizationView: View {
                         }
                         if review.readyCount > 0 {
                             Button("Save \(review.readyCount) \(review.readyCount == 1 ? "Copy" : "Copies")…") {
-                                if let folder = chooseFinderFolder("Save optimized copies", prompt: "Save Copies") { review.save(in: folder) }
+                                chooseFinderFolder("Save optimized copies", prompt: "Save Copies") { folder in review.save(in: folder) }
                             }.modifier(DialogActionStyle(prominent: review.pendingCount == 0))
                             .keyboardShortcut(review.pendingCount == 0 ? .defaultAction : nil)
                         }

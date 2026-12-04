@@ -105,14 +105,15 @@ struct RecentResultsMenu: View {
                     confirm.informativeText = batch.prefix(4).map { $0.output.lastPathComponent }.joined(separator: "\n") + "\nEdited files will be skipped. Optimized copies stay in their backup folders."
                     confirm.addButton(withTitle: "Restore Originals")
                     confirm.addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}"
-                    guard confirm.runModal() == .alertFirstButtonReturn else { return }
+                    let owner = WindowPresentation.owner
                     Task {
+                        guard await confirm.present(for: owner) == .alertFirstButtonReturn else { return }
                         let issues = await history.undo(batch)
                         if !issues.isEmpty {
                             let alert = NSAlert()
                             alert.messageText = "Some originals could not be restored"
                             alert.informativeText = issues.joined(separator: "\n")
-                            alert.runModal()
+                            await alert.present(for: owner)
                         }
                     }
                 }.disabled(history.restoring)

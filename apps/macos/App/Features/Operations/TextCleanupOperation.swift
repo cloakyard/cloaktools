@@ -51,8 +51,7 @@ final class TextCleanupOperation: Identifiable {
                 model.savedURL = url; model.showResult = true; model.onSaved?()
             }
         }
-        if let window = NSApp.keyWindow { panel.beginSheetModal(for: window, completionHandler: completion) }
-        else { panel.begin(completionHandler: completion) }
+        panel.present(completion: completion)
     }
     private func start<Value: Sendable>(_ activity: String, work: @escaping @Sendable () throws -> Value, finish: @escaping @MainActor (TextCleanupOperation, Value) -> Void) {
         cancel(); self.activity = activity; error = nil
@@ -120,7 +119,7 @@ struct TextCleanupView: View {
             if operation.prepared != nil {
                 HStack {
                     Text("Name").foregroundStyle(.secondary)
-                    TextField("Filename without extension", text: $operation.name).textFieldStyle(.roundedBorder).labelsHidden()
+                    TextField("Filename without extension", text: $operation.name).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).labelsHidden()
                     Text(".txt").font(.callout.monospaced()).foregroundStyle(.secondary)
                 }.disabled(operation.busy)
             }
@@ -160,7 +159,7 @@ struct TextCleanupView: View {
                 }
             }
         }.onExitCommand(perform: dismissal.perform)
-        .padding(20).frame(minWidth: 540, minHeight: 570)
+        .padding(20).frame(minHeight: 570)
     }
     private var editor: some View {
         VStack(alignment: .leading, spacing: 7) {
@@ -188,7 +187,7 @@ struct TextCleanupView: View {
                     }
                 }
                 .background(Color(nsColor: .textBackgroundColor)).clipShape(.rect(cornerRadius: 10))
-                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.separator.opacity(0.6))).frame(minHeight: 130, maxHeight: .infinity)
+                .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.separator.opacity(0.6)) }.frame(minHeight: 130, maxHeight: .infinity)
             Text(operation.showResult && operation.prepared?.previewIsTruncated == true
                  ? "First 65,536 characters · Copy and Save include the full result"
                  : operation.prepared == nil ? "Your input stays intact. Preview before copying or saving." : "Compare with Input. Copy and Save always use the cleaned result.")

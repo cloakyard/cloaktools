@@ -4,8 +4,7 @@ import SwiftUI
 struct BrewPackageDetailsView: View {
     let model: HomebrewModel
     let package: BrewPackageID
-    let installed: Bool
-    @Environment(\.dismiss) private var dismiss
+    let done: () -> Void
     @State private var info: BrewPackageDetails?
     @State private var dependents: [String]?
     @State private var problem: String?
@@ -45,11 +44,10 @@ struct BrewPackageDetailsView: View {
                     }
                 }
             } actions: {
-                DialogDoneButton { dismiss() }
+                DialogDoneButton(action: done)
             }
         }
         .padding(20)
-        .frame(width: 460, height: package.kind == .formula && installed ? 350 : 270)
         .task(id: retry) {
             problem = nil
             do {

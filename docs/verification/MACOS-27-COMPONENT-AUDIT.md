@@ -2,9 +2,20 @@
 
 Audited development revision `2597bb3` on 4 December 2026. CloakTools targets macOS 27.0. The SDK and runtime checks used Xcode 27.2 and macOS 27.2.1 on Apple silicon.
 
-**Fix narrow Workbench layouts first.** The QR editor clips navigation and its primary action at a supported window size. The most widespread migration can preserve the existing design. It covers 43 text-field declarations and two menu-style declarations with SDK-recommended replacements. The Workbench split view, Settings tabs, system panels and shared Liquid Glass action buttons already use current components. [Apple’s Liquid Glass adoption overview](https://developer.apple.com/documentation/technologyoverviews/adopting-liquid-glass)
+The eight findings from this audit have been addressed on `dev`. The original observations appear below for comparison.
 
-## Findings in implementation order
+## Verified fixes
+
+- At an 800 pt window width and a 300 pt sidebar, the QR editor now measures 800 pt across the split view. Create, Read and the footer actions fit. Space selected both focused QR tabs. QR input and preview stack below 520 pt of usable content width. The compact region scrolls while the actions stay in place. The standalone window still opens at 660 pt with a 600 pt minimum. A hosted regression test resizes the editor across the breakpoint and verifies that focus, selection and the text view survive. [Original capture](images/2026-12-04-workbench-qr-clipping.png) · [Corrected layout](images/2026-12-04-workbench-qr-adaptive.png)
+- The same narrow Workbench also fit Markdown Digest, File List, Text Cleanup, JSON, Base64, Sample Files and Example Copy. Native fields now use the bordered style and rounded input shape. A live Wi-Fi QR draft masked its password, generated from the keyboard and saved a 512 × 512 PNG through its attached folder picker. Space opened the updated ellipsis menu. A press and drag removed a temporary file from the optimizer batch.
+- Open and save panels attach to their initiating window. A standalone picker remains available when a command has no window. Window-specific alerts follow the same ownership rule. With the Brewfile picker open, the Workbench reported one sheet and Settings could switch to About. Cancelling returned to Maintenance. Importing a temporary Brewfile containing one installed formula produced the completed review with a trailing Done button. Escape dismissed it.
+- Storage opens package details inside its own navigation stack. Live inspection found one sheet throughout. Back returned a scrolled package row to the same vertical coordinate, and Done dismissed the report from the detail view. Packages still opens its own details sheet. A Dark Aqua fixture exercised the same detail view. [Storage detail capture](images/2026-12-04-homebrew-storage-details.png) · [Apple’s sheet guidance](https://developer.apple.com/design/human-interface-guidelines/sheets)
+- All nine uses of the shared plain-text editor now use TextKit 2. Hosted tests cover Unicode indentation, line wrapping, read-only selection, marked-text composition, undo and redo, a 1 MiB paste and UTF-8 limit rejection. Each editable view owns its undo history and synchronizes changes back to its SwiftUI binding.
+- Finder drags of two temporary PNGs reached the optimizer and its floating Drop Zone. Both targets now accept file URLs through the drop-session API. Choose Files also added a sample through its attached picker. Shared card borders and keyboard shortcut bridges use closure-based overlays and backgrounds.
+
+The native build, all 265 core tests and all 59 hosted tests passed on macOS 27.2.1. The design contract, standalone bundle and README checks passed. The macOS 27.0 runtime, spoken VoiceOver and physical input-method interaction remain outside this verification. Marked-text coverage used the native text-input protocol.
+
+## Findings at the audited revision
 
 | Priority | Finding and evidence | Recommended change and acceptance check |
 | --- | --- | --- |
@@ -29,6 +40,6 @@ Some shared card borders also use the older `overlay(view)` convenience overload
 
 The source inventory covered all 75 first-party Swift files in the Mac app and Finder extension, including 63 that import SwiftUI. It included app scenes, onboarding, commands and menu bar, Workbench, Settings, routing, Homebrew, operations, shared controls, Finder and the App Intents entry points. The review compared matched declarations and overloads with the installed 27.2 SDK. The development build succeeded with no Swift UI deprecation diagnostics. The SDK still accepts several APIs for which Apple documents replacements.
 
-Live inspection covered all seven Workbench categories and all seven Settings panes with Developer Tools enabled. It also covered Homebrew Maintenance and Packages, storage drill-down, the web destination editor, PDF assembly, Optimize Media, QR creation and reading, Text Cleanup, Markdown Digest, File List, JSON, Base64, Sample Files, Example Copy, saved templates, saved file sets and folder presets. The style comparison used separately verified Aqua and Dark Aqua appearances. The audit made no production source changes.
+Live inspection covered all seven Workbench categories and all seven Settings panes with Developer Tools enabled. It also covered Homebrew Maintenance and Packages, storage drill-down, the web destination editor, PDF assembly, Optimize Media, QR creation and reading, Text Cleanup, Markdown Digest, File List, JSON, Base64, Sample Files, Example Copy, saved templates, saved file sets and folder presets. The style comparison used separately verified Aqua and Dark Aqua appearances. The original audit made no production source changes.
 
 First-run, Finder and Services callbacks, menu-bar-only and file-dependent states outside that walkthrough received source review. Spoken VoiceOver, the full accessibility settings matrix and the macOS 27.0 runtime remain unverified in this audit. The native component findings apply to the Mac app and Finder extension.

@@ -83,7 +83,7 @@ struct QRContentForm: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Password").font(.callout.weight(.medium))
                         SecureField("Network password", text: $operation.draft.password)
-                            .textFieldStyle(.roundedBorder).accessibilityLabel("Network password")
+                            .textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).accessibilityLabel("Network password")
                     }
                 }
                 Toggle("Hidden network", isOn: $operation.draft.hidden)
@@ -117,7 +117,7 @@ struct QRContentForm: View {
     private func field(_ title: String, _ prompt: String, _ value: Binding<String>) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.callout.weight(.medium))
-            TextField(prompt, text: value).textFieldStyle(.roundedBorder).accessibilityLabel(title)
+            TextField(prompt, text: value).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).accessibilityLabel(title)
         }
     }
 
@@ -132,6 +132,6 @@ struct QRContentForm: View {
         PlainTextEditor(text: value, editable: !operation.busy, label: label, rejectLargeInput: operation.rejectLargeInput,
                         maximumInputBytes: QRCodeCreation.maximumInputBytes)
             .frame(height: height).background(Color(nsColor: .textBackgroundColor), in: .rect(cornerRadius: 8))
-            .clipShape(.rect(cornerRadius: 8)).overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.separator.opacity(0.6)))
+            .clipShape(.rect(cornerRadius: 8)).overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.separator.opacity(0.6)) }
     }
 }

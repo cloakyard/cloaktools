@@ -29,7 +29,7 @@ struct DialogCard: ViewModifier {
     func body(content: Content) -> some View {
         content.padding(14)
             .background(Color(nsColor: .controlBackgroundColor), in: .rect(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(contrast == .increased ? 0.35 : 0.08)))
+            .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(contrast == .increased ? 0.35 : 0.08)) }
     }
 }
 
@@ -56,7 +56,7 @@ struct DialogDoneButton: View {
         Button("Done", action: action)
             .keyboardShortcut(.defaultAction)
             .modifier(DialogActionStyle(prominent: true))
-            .background(DialogKeyEquivalent(key: "\u{1b}", modifiers: [], action: action))
+            .background { DialogKeyEquivalent(key: "\u{1b}", modifiers: [], action: action) }
             .onExitCommand(perform: action)
     }
 }
@@ -70,7 +70,7 @@ struct ReviewDefaultButton: View {
         Button(title, action: action)
             .keyboardShortcut(.defaultAction)
             .modifier(DialogActionStyle(prominent: true))
-            .background(DialogKeyEquivalent(key: "\r", modifiers: .command, action: action))
+            .background { DialogKeyEquivalent(key: "\r", modifiers: .command, action: action) }
     }
 }
 
@@ -151,7 +151,7 @@ struct RowActionsMenu<Content: View>: View {
         } label: {
             Image(systemName: "ellipsis").frame(width: 22, height: 22)
         }
-        .menuStyle(.borderlessButton)
+        .menuStyle(.button).buttonStyle(.borderless)
         .menuIndicator(.hidden)
         .fixedSize()
         .accessibilityLabel(Text(title))

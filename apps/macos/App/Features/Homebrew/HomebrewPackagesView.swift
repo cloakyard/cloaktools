@@ -59,7 +59,9 @@ struct HomebrewPackagesView: View {
         .onAppear { if model.activity == nil { perform(.packages) } }
         .onChange(of: model.activity) { loadIfNeeded() }
         .sheet(item: $inspecting) { package in
-            BrewPackageDetailsView(model: model, package: package, installed: model.catalog?.installed.contains(package) == true)
+            let installed = model.catalog?.installed.contains(package) == true
+            BrewPackageDetailsView(model: model, package: package) { inspecting = nil }
+                .frame(width: 460, height: package.kind == .formula && installed ? 350 : 270)
         }
         .alert("Uninstall \(removing?.name ?? "")?", isPresented: Binding(
             get: { removing != nil }, set: { if !$0 { removing = nil } }

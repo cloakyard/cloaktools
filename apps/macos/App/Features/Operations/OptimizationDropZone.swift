@@ -47,7 +47,7 @@ private struct DropZoneContent: View {
             Label("Drop media here", systemImage: "tray.and.arrow.down").font(.headline)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(targeted ? Color.accentColor.opacity(0.18) : .clear)
-                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(targeted ? Color.accentColor : .secondary.opacity(0.35), style: .init(lineWidth: 1, dash: [5])))
+                .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(targeted ? Color.accentColor : .secondary.opacity(0.35), style: .init(lineWidth: 1, dash: [5])) }
             if let review = model.lastOptimizer ?? model.optimizer {
                 if let result = review.rows.last(where: { $0.result != nil })?.result {
                     HStack {
@@ -70,26 +70,20 @@ private struct DropZoneContent: View {
             DialogFooter {
                 Button("Close", action: close).keyboardShortcut(.cancelAction).modifier(DialogActionStyle())
             } actions: {
-                Button("Choose Files…") { submit(OptimizationReview.pickFiles()) }
+                Button("Choose Files…") { OptimizationReview.pickFiles(selected: submit) }
                     .keyboardShortcut(.defaultAction).modifier(DialogActionStyle(prominent: true))
             }
         }.padding(12).frame(minWidth: 280, minHeight: 150)
-        .dropDestination(for: URL.self) { urls, _ in
-            guard !urls.isEmpty, urls.allSatisfy(\.isFileURL) else { return false }
-            return submit(urls)
-        } isTargeted: { targeted = $0 }
+        .optimizationFileDrop(targeted: $targeted, perform: submit)
     }
-    @discardableResult
-    private func submit(_ urls: [URL]) -> Bool {
-        guard !urls.isEmpty else { return false }
+    private func submit(_ urls: [URL]) {
+        guard !urls.isEmpty else { return }
         do {
             try model.presentDropZoneFiles(urls, recipeID: recipeID)
             error = nil
-            return true
         } catch {
             self.error = "Recipe unavailable. Choose another recipe or Standard."
             recipeID = nil
-            return false
         }
     }
 }
