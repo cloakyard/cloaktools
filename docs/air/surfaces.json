@@ -52,7 +52,7 @@
     "Spoken screen-reader acceptance",
     "Native release, signing and tool acceptance remain tracked separately"
   ],
-  "contractVersion": "1.8.12",
+  "contractVersion": "1.8.13",
   "viewCoverage": {
     "identity": [
       "36px mark",
@@ -186,6 +186,7 @@
       "airImplemented": true,
       "validated": true,
       "evidence": [
+        "docs/air/evidence/element-audit-2026-12-04.json",
         "docs/air/AUDIT-2026-11-17.md",
         "docs/air/INTEGRATION-2026-11-17.md",
         "docs/air/landing-artwork-2026-12-04.md"
@@ -242,6 +243,7 @@
       "airImplemented": true,
       "validated": true,
       "evidence": [
+        "docs/air/evidence/element-audit-2026-12-04.json",
         "docs/air/AUDIT-2026-11-17.md",
         "docs/air/INTEGRATION-2026-11-17.md"
       ]
@@ -265,6 +267,7 @@
       "airImplemented": true,
       "validated": true,
       "evidence": [
+        "docs/air/evidence/element-audit-2026-12-04.json",
         "docs/air/landing-reveals-2026-11-24.md",
         "docs/air/AUDIT-2026-11-17.md",
         "docs/air/INTEGRATION-2026-11-17.md",
