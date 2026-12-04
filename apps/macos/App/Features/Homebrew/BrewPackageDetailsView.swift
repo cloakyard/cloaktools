@@ -23,6 +23,12 @@ struct BrewPackageDetailsView: View {
                         if let summary = info.summary, !summary.isEmpty {
                             Text(summary).textSelection(.enabled)
                         }
+                        if let url = info.homepage {
+                            Link(destination: url) {
+                                Label("Homepage", systemImage: "arrow.up.right.square")
+                            }
+                            .font(.callout)
+                        }
                         BrewVersionSummary(installedLabel: info.hasManualInstaller ? "Homebrew version" : "Installed version",
                                            installed: info.installedVersions.isEmpty ? "Not installed" : info.installedVersions.joined(separator: ", "),
                                            latest: info.version)
@@ -71,11 +77,6 @@ struct BrewPackageDetailsView: View {
                         .modifier(DialogActionStyle())
                 }
             } actions: {
-                if let url = info?.homepage {
-                    Link(destination: url) {
-                        Label("Homepage", systemImage: "arrow.up.right.square")
-                    }
-                }
                 if offersInstall && !installed {
                     Button("Install") {
                         requestedInstall = true
