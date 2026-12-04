@@ -67,12 +67,13 @@ public struct BrewCatalog: Sendable {
 
     public func contains(_ package: BrewPackageID) -> Bool { packages.contains(package) }
 
-    public func matching(_ query: String) -> [BrewPackageID] {
+    public func matching(_ query: String, kind: BrewPackageKind? = nil) -> [BrewPackageID] {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
             .split(whereSeparator: \.isWhitespace).joined(separator: "-")
-        guard !term.isEmpty else { return packages.filter { installed.contains($0) } }
+        let candidates = packages.lazy.filter { kind == nil || $0.kind == kind }
+        guard !term.isEmpty else { return candidates.filter { installed.contains($0) } }
         var exact: [BrewPackageID] = [], prefix: [BrewPackageID] = [], other: [BrewPackageID] = []
-        for package in packages {
+        for package in candidates {
             let name = package.name.lowercased()
             if name == term { exact.append(package) }
             else if name.hasPrefix(term) { prefix.append(package) }

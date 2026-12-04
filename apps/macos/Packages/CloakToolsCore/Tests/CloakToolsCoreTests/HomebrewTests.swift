@@ -63,3 +63,17 @@ import Testing
     }
     #expect(throws: (any Error).self) { try BrewCatalog.inventory(formulae: "…\npart", casks: "") }
 }
+
+@Test func packageTypeFiltersInstalledInventoryAndRankedSearch() throws {
+    let installed = try BrewCatalog.inventory(formulae: "same", casks: "owner/tap/legacy")
+    let catalog = try BrewCatalog(formulae: "a-same\nsame-extra\nsame", casks: "same", installed: installed)
+
+    #expect(catalog.matching(" ", kind: .formula).map(\.name) == ["same"])
+    #expect(catalog.matching("", kind: .cask).map(\.name) == ["owner/tap/legacy"])
+    let formulae = catalog.matching("Same", kind: .formula)
+    #expect(formulae.map(\.name) == ["same", "same-extra", "a-same"])
+    #expect(formulae.allSatisfy { $0.kind == .formula })
+    let cask = try #require(BrewPackageID(name: "same", kind: .cask))
+    #expect(catalog.matching("same", kind: .cask) == [cask])
+    #expect(catalog.matching("legacy", kind: .formula).isEmpty)
+}

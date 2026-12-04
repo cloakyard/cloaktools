@@ -4,6 +4,7 @@ import SwiftUI
 struct HomebrewPackagesView: View {
     let model: HomebrewModel
     @Binding var query: String
+    @Binding var kind: BrewPackageKind?
     @State private var visibleCount = 50
     @State private var removing: BrewPackageID?
 
@@ -12,19 +13,25 @@ struct HomebrewPackagesView: View {
     }
 
     var body: some View {
-        let matches = model.catalog?.matching(query)
+        let matches = model.catalog?.matching(query, kind: kind)
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(searching ? "Search results" : "Installed packages")
-                    .font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            Text(searching ? "Search results" : "Installed packages")
+                .font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            WorkbenchSearchField(query: $query, prompt: "Search Homebrew packages")
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Picker("Package type", selection: $kind) {
+                    Text("All").tag(BrewPackageKind?.none)
+                    Text("Formulae").tag(BrewPackageKind.formula)
+                    Text("Casks").tag(BrewPackageKind.cask)
+                }
+                .pickerStyle(.segmented).labelsHidden().fixedSize()
                 Spacer()
                 if let count = matches?.count {
                     Text(count == 1 ? "1 package" : "\(count.formatted()) packages")
                         .font(.callout).foregroundStyle(.secondary).monospacedDigit()
                 }
             }
-            WorkbenchSearchField(query: $query, prompt: "Search all Homebrew packages")
-                .fixedSize(horizontal: false, vertical: true)
             if let activity = model.activity { OperationFeedback(activity: activity.label) }
             if let notice = model.packageNotice {
                 Label(notice, systemImage: "info.circle").font(.callout)
@@ -32,6 +39,7 @@ struct HomebrewPackagesView: View {
             if model.errorTitle != nil { HomebrewFailureView(model: model) }
             if let catalog = model.catalog, let matches {
                 results(matches, installed: catalog.installed)
+                    .id(kind)
             } else {
                 Spacer()
             }
@@ -46,6 +54,7 @@ struct HomebrewPackagesView: View {
             .visibilityPriority(.low)
         }
         .onChange(of: query) { visibleCount = 50 }
+        .onChange(of: kind) { visibleCount = 50 }
         .onAppear { if model.activity == nil { perform(.packages) } }
         .onChange(of: model.activity) { loadIfNeeded() }
         .alert("Uninstall \(removing?.name ?? "")?", isPresented: Binding(
@@ -61,12 +70,15 @@ struct HomebrewPackagesView: View {
     @ViewBuilder private func results(_ matches: [BrewPackageID], installed: Set<BrewPackageID>) -> some View {
         if matches.isEmpty {
             ContentUnavailableView {
-                Label(searching ? "No matching packages" : "No installed packages",
-                      systemImage: searching ? "magnifyingglass" : "shippingbox")
+                Label(emptyTitle, systemImage: searching ? "magnifyingglass" : "shippingbox")
             } description: {
-                Text(searching ? "Try another name or refresh the Homebrew catalog." : "Search by name to install your first package.")
+                Text(searching ? "Try another package name." : "Search by name to find a package to install.")
             } actions: {
-                if searching { Button("Clear Search") { query = "" } }
+                if kind != nil {
+                    Button("Show All Types") { kind = nil }
+                } else if searching {
+                    Button("Clear Search") { query = "" }
+                }
             }
         } else {
             List {
@@ -78,6 +90,8 @@ struct HomebrewPackagesView: View {
                         Button("Show More") { visibleCount += 50 }
                             .listRowSeparator(.hidden)
                     }
+                } else if kind != nil {
+                    ForEach(matches.sorted(by: displayOrder)) { row($0, installed: true) }
                 } else {
                     let casks = matches.filter { $0.kind == .cask }
                     installedGroup("Apps and other casks", packages: casks)
@@ -87,6 +101,14 @@ struct HomebrewPackagesView: View {
             .listStyle(.inset)
             .scrollContentBackground(.hidden)
             .id(query)
+        }
+    }
+
+    private var emptyTitle: LocalizedStringKey {
+        switch kind {
+        case .formula: searching ? "No matching formulae" : "No installed formulae"
+        case .cask: searching ? "No matching casks" : "No installed casks"
+        case nil: searching ? "No matching packages" : "No installed packages"
         }
     }
 
@@ -109,7 +131,9 @@ struct HomebrewPackagesView: View {
 
     private func row(_ package: BrewPackageID, installed: Bool) -> some View {
         let tap = package.name.split(separator: "/").dropLast().joined(separator: "/")
-        let kind = package.kind == .cask ? "Cask" : "Formula"
+        let typeLabel = package.kind == .cask ? "Cask" : "Formula"
+        let detail = [searching && kind == nil ? typeLabel : "", tap, searching && installed ? "Installed" : ""]
+            .filter { !$0.isEmpty }.joined(separator: " · ")
         let tint = package.kind == .cask ? Color.accentColor : Color.secondary
         return HStack(spacing: 10) {
             Image(systemName: package.kind == .cask ? "macwindow" : "shippingbox")
@@ -120,10 +144,8 @@ struct HomebrewPackagesView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(package.displayName).fontWeight(.medium).textSelection(.enabled)
                     .lineLimit(1).truncationMode(.middle)
-                if searching || !tap.isEmpty {
-                    Text([searching ? kind : "", tap, searching && installed ? "Installed" : ""]
-                        .filter { !$0.isEmpty }.joined(separator: " · "))
-                        .font(.caption).foregroundStyle(.secondary)
+                if !detail.isEmpty {
+                    Text(detail).font(.caption).foregroundStyle(.secondary)
                 }
             }
             .help(package.name)

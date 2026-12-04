@@ -87,7 +87,9 @@ Open **Settings** from the sidebar or with **⌘,**. General holds the tool choi
 
 Choose **Homebrew** in the development Workbench sidebar, or search for **brew**. If Homebrew is missing, choose **Download Installer** and open **Homebrew.pkg** from your downloads. Return to CloakTools or choose **Check Again**.
 
-Choose **Packages** to browse installed casks and formulae in separate groups. Type a package name to search Homebrew formulae and casks, then choose **Install** beside a match. An empty search shows installed packages again. The trash button opens **Uninstall** confirmation for that package. Homebrew checks for other packages that depend on it. The **Refresh Catalog** toolbar button updates Homebrew’s catalog and rereads the installed list. Your search stays in place when switching between Packages and Maintenance. If a cask needs administrator approval, Homebrew’s error details are available in the view and you can complete the command in Terminal.
+Choose **Packages** to browse installed packages. Select **All**, **Formulae**, or **Casks** below the search field to filter the list. Type a name to search the catalog within that type, then choose **Install** beside a match. Clearing the search returns to installed packages of the selected type. The search and type stay selected when switching between Packages and Maintenance.
+
+The trash button opens **Uninstall** confirmation for that package. Homebrew checks for other packages that depend on it. The **Refresh Catalog** toolbar button updates Homebrew’s catalog and rereads the installed list. If a cask needs administrator approval, Homebrew’s error details are available in the view and you can complete the command in Terminal.
 
 **Maintenance** reads available updates from the current Homebrew catalog. **Check for Updates** refreshes Homebrew and its catalog. Compare the installed and available versions of tools and apps. Longer lists expand under **Package versions**. **Update All** upgrades packages using Homebrew’s usual eligibility rules. Pinned packages stay pinned. If a cask requires administrator approval, complete its upgrade in Terminal and check again.
 

@@ -6,6 +6,7 @@ struct HomebrewView: View {
     private enum Page { case maintenance, packages }
     @State private var page = Page.maintenance
     @State private var packageQuery = ""
+    @State private var packageKind: BrewPackageKind?
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -14,7 +15,7 @@ struct HomebrewView: View {
                 if page == .maintenance {
                     installed
                 } else {
-                    HomebrewPackagesView(model: model, query: $packageQuery)
+                    HomebrewPackagesView(model: model, query: $packageQuery, kind: $packageKind)
                 }
             } else if model.hasLoaded {
                 ContentUnavailableView {
