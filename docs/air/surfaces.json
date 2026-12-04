@@ -254,7 +254,8 @@
       "validated": true,
       "evidence": [
         "docs/air/AUDIT-2026-11-17.md",
-        "docs/air/INTEGRATION-2026-11-17.md"
+        "docs/air/INTEGRATION-2026-11-17.md",
+        "docs/air/evidence/recovery-layout-2026-12-04.json"
       ]
     },
     {
@@ -358,7 +359,8 @@
       "evidence": [
         "docs/air/AUDIT-2026-11-17.md",
         "docs/air/INTEGRATION-2026-11-17.md",
-        "docs/air/landing-artwork-2026-12-04.md"
+        "docs/air/landing-artwork-2026-12-04.md",
+        "docs/air/evidence/recovery-layout-2026-12-04.json"
       ]
     },
     {
