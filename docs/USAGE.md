@@ -87,7 +87,7 @@ Open **Settings** from the sidebar or with **⌘,**. General holds the tool choi
 
 Choose **Homebrew** in the development Workbench sidebar, or search for **brew**. If Homebrew is missing, choose **Download Installer** and open **Homebrew.pkg** from your downloads. Return to CloakTools or choose **Check Again**.
 
-Choose **Packages** to browse installed packages. Select **All**, **Formulae**, or **Casks** below the search field to filter the list. Type a name to search the catalog within that type, then choose **Install** beside a match. Clearing the search returns to installed packages of the selected type. The search and type stay selected when switching between Packages and Maintenance.
+Choose **Packages** to browse installed packages. Open the **All Types** menu beside the search field and choose **Formulae** or **Casks** to narrow the list. Type a name to search the catalog within that type, then choose **Install** beside a match. Clearing the search returns to installed packages of the selected type. The search and type stay selected when switching between Packages and Maintenance.
 
 The trash button opens **Uninstall** confirmation for that package. Homebrew checks for other packages that depend on it. The **Refresh Catalog** toolbar button updates Homebrew’s catalog and rereads the installed list. If a cask needs administrator approval, Homebrew’s error details are available in the view and you can complete the command in Terminal.
 

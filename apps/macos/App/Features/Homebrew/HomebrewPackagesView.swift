@@ -7,6 +7,8 @@ struct HomebrewPackagesView: View {
     @Binding var kind: BrewPackageKind?
     @State private var visibleCount = 50
     @State private var removing: BrewPackageID?
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
 
     private var searching: Bool {
         !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -15,22 +17,19 @@ struct HomebrewPackagesView: View {
     var body: some View {
         let matches = model.catalog?.matching(query, kind: kind)
         VStack(alignment: .leading, spacing: 12) {
-            Text(searching ? "Search results" : "Installed packages")
-                .font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
-            WorkbenchSearchField(query: $query, prompt: "Search Homebrew packages")
-                .fixedSize(horizontal: false, vertical: true)
-            HStack {
-                Picker("Package type", selection: $kind) {
-                    Text("All").tag(BrewPackageKind?.none)
-                    Text("Formulae").tag(BrewPackageKind.formula)
-                    Text("Casks").tag(BrewPackageKind.cask)
-                }
-                .pickerStyle(.segmented).labelsHidden().fixedSize()
+            HStack(alignment: .firstTextBaseline) {
+                Text(searching ? "Search results" : "Installed packages")
+                    .font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
                 Spacer()
                 if let count = matches?.count {
                     Text(count == 1 ? "1 package" : "\(count.formatted()) packages")
                         .font(.callout).foregroundStyle(.secondary).monospacedDigit()
                 }
+            }
+            HStack(spacing: 8) {
+                WorkbenchSearchField(query: $query, prompt: "Search Homebrew packages")
+                    .fixedSize(horizontal: false, vertical: true)
+                packageTypeFilter
             }
             if let activity = model.activity { OperationFeedback(activity: activity.label) }
             if let notice = model.packageNotice {
@@ -65,6 +64,30 @@ struct HomebrewPackagesView: View {
         } message: { package in
             Text("Homebrew will remove this \(package.kind.rawValue) from your Mac.")
         }
+    }
+
+    private var packageTypeFilter: some View {
+        let picker = Picker("Package type", selection: $kind) {
+            Text("All Types").tag(BrewPackageKind?.none)
+            Text("Formulae").tag(BrewPackageKind.formula)
+            Text("Casks").tag(BrewPackageKind.cask)
+        }
+        .pickerStyle(.menu)
+        .labelsHidden()
+
+        return Group {
+            if reduceTransparency || contrast == .increased {
+                picker.buttonStyle(.bordered)
+            } else {
+                picker.buttonStyle(.borderless)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 28)
+                    .glassEffect(.regular.interactive(), in: .capsule)
+            }
+        }
+        .controlSize(.large)
+        .fixedSize()
+        .help("Filter packages by type")
     }
 
     @ViewBuilder private func results(_ matches: [BrewPackageID], installed: Set<BrewPackageID>) -> some View {
