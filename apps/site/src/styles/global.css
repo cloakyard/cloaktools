@@ -407,3 +407,16 @@ h3 {
 .reading-body pre { overflow-x: auto; padding: var(--air-space-16); background: var(--air-surface-soft); border-radius: var(--air-radius-panel); }
 .release-note { margin-top: var(--air-space-16); }
 @container (max-width: 40rem) { .wide-break { display: none; } }
+
+@container (min-width: 52rem) {
+  .hero { display: grid; grid-template-columns: 1fr 1.07fr; gap: var(--air-space-32); align-items: center; text-align: start; padding-block: clamp(64px, 8vw, 112px); }
+  .hero-lead { margin-inline: 0; }
+  .hero-actions { justify-content: flex-start; }
+  .tools-artwork { margin: 0; }
+}
+.sample-rule { margin-top: var(--air-space-12); font-size: var(--air-text-label); }
+.sample-rule summary { width: fit-content; cursor: pointer; padding-block: var(--air-space-12); }
+.sample-rule dl { margin: 0; border-block-start: 1px solid var(--air-line); }
+.sample-rule dl div { display: flex; justify-content: space-between; gap: var(--air-space-8); padding-block: var(--air-space-8); }
+.sample-rule dt { color: var(--air-ink-secondary); }
+.sample-rule dd { margin: 0; }
