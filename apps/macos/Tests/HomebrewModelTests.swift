@@ -16,6 +16,10 @@ struct HomebrewModelTests {
         let model = HomebrewModel(locate: { installed }) { command, _ in
             calls.append(command)
             if command == .upgrade { list = empty }
+            if command == .versionInventory {
+                let version = list == empty ? "2" : "1"
+                return #"{"formulae":[{"full_name":"demo","installed":[{"version":"\#(version)"}]}],"casks":[]}"#
+            }
             return command == .outdated ? list : ""
         }
         await model.open()
@@ -27,7 +31,8 @@ struct HomebrewModelTests {
         await model.perform(.upgrade)
         await model.perform(.upgrade)
         #expect(model.updates?.availableCount == 0 && model.didUpgrade && model.maintenanceFailure == nil)
-        #expect(calls == [.outdated, .update, .outdated, .upgrade, .outdated])
+        #expect(calls == [.outdated, .update, .outdated, .outdated, .versionInventory, .upgrade, .versionInventory, .outdated])
+        #expect(model.updateReceipt?.entries.first?.outcome == .updated && model.updateReceipt?.entries.first?.after == ["2"])
         #expect(WorkbenchTool.matching("brew", developerEnabled: false) == [.homebrew])
     }
 
@@ -199,7 +204,79 @@ struct HomebrewModelTests {
         await model.perform(.upgrade)
         gate.continuation.finish()
         await task.value
-        #expect(calls == [.outdated, .upgrade, .outdated])
+        #expect(calls == [.outdated, .outdated, .versionInventory, .upgrade, .versionInventory, .outdated])
         #expect(model.maintenanceFailure != nil && model.updates?.availableCount == 0)
+    }
+}
+
+extension HomebrewModelTests {
+    @Test func installerRequestsApprovalOnlyAfterASudoFailureAndReconcilesCancellation() async throws {
+        let candidate = try #require(BrewPackageID(name: "demo", kind: .cask))
+        let digest = String(repeating: "a", count: 64)
+        let metadata = #"{"casks":[{"token":"demo","version":"1","tap":"homebrew/cask","url":"https://example.org/demo.pkg","sha256":"\#(digest)","depends_on":{},"artifacts":[{"pkg":["demo.pkg"]}]}]}"#
+        var failure = "download interrupted", approved = false, installed = false
+        var prompts = 0
+        let model = HomebrewModel(locate: { location }) { command, _ in
+            switch command {
+            case .outdated: return empty
+            case .available(.cask): return "demo"
+            case .installed(.cask): return installed ? "demo" : ""
+            case .install(candidate):
+                throw NSError(domain: "QA", code: 1, userInfo: [NSLocalizedDescriptionKey: failure])
+            case .info(candidate): return metadata
+            case .authorizedInstaller(let plan, let upgrading):
+                #expect(plan.id == candidate && !upgrading)
+                prompts += 1
+                guard approved else { throw CancellationError() }
+                installed = true
+                return ""
+            default: return ""
+            }
+        }
+        await model.open()
+        await model.perform(.packages)
+        await model.perform(.install(candidate))
+        #expect(prompts == 0 && model.packageFailure != nil)
+        failure = "The pkg artifact requires sudo, but sudo is unavailable or HOMEBREW_NO_SUDO is set."
+        await model.perform(.install(candidate))
+        #expect(prompts == 1 && model.packageFailure == nil && model.packageNotice?.contains("cancelled") == true)
+        #expect(model.canInstall(candidate))
+        approved = true
+        await model.perform(.install(candidate))
+        await model.perform(.install(candidate))
+        #expect(prompts == 2 && model.catalog?.installed == [candidate])
+    }
+}
+
+extension HomebrewModelTests {
+    @Test func bulkApprovalOnlyRetriesTheNamedOutdatedInstallerAndKeepsTheReceipt() async throws {
+        let named = try #require(BrewPackageID(name: "big-demo", kind: .cask))
+        let digest = String(repeating: "a", count: 64)
+        var observed: [BrewPackageID] = []
+        var upgraded = false
+        let model = HomebrewModel(locate: { location }) { command, _ in
+            switch command {
+            case .outdated:
+                let namedRow = upgraded ? "" : #",{"name":"big-demo","installed_versions":["1"],"current_version":"2"}"#
+                return #"{"formulae":[],"casks":[{"name":"demo","installed_versions":["1"],"current_version":"2"}\#(namedRow)]}"#
+            case .versionInventory:
+                let version = upgraded ? "2" : "1"
+                return #"{"formulae":[],"casks":[{"full_token":"demo","installed":"1"},{"full_token":"big-demo","installed":"\#(version)"}]}"#
+            case .upgrade:
+                throw NSError(domain: "QA", code: 1, userInfo: [NSLocalizedDescriptionKey: "Error: big-demo: The pkg artifact requires sudo, but sudo is unavailable."])
+            case .info(let id):
+                observed.append(id)
+                return #"{"casks":[{"token":"\#(id.name)","version":"2","tap":"homebrew/cask","url":"https://example.org/demo.pkg","sha256":"\#(digest)","depends_on":{},"artifacts":[{"pkg":["demo.pkg"]}]}]}"#
+            case .authorizedInstaller(let plan, let upgrading):
+                #expect(plan.id == named && upgrading)
+                upgraded = true
+                return ""
+            default: return ""
+            }
+        }
+        await model.open()
+        await model.perform(.upgrade)
+        #expect(observed == [named] && model.maintenanceFailure != nil)
+        #expect(model.updateReceipt?.entries.map(\.outcome) == [.updated, .needsAttention])
     }
 }

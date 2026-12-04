@@ -13,6 +13,7 @@ final class HomebrewBrowserState {
 struct HomebrewView: View {
     @Bindable var model: HomebrewModel
     @Bindable var browser: HomebrewBrowserState
+    @State private var viewingReceipt: BrewUpdateReceipt?
     @State private var report: BrewReportKind?
     @Environment(\.scenePhase) private var scenePhase
 
@@ -68,7 +69,7 @@ struct HomebrewView: View {
                         Label(count == 0 ? "No available updates" : count == 1 ? "1 update available" : "\(count) updates available",
                               systemImage: count == 0 ? "checkmark.circle" : "arrow.down.circle")
                             .font(.headline)
-                        if model.didUpgrade {
+                        if model.didUpgrade && model.updateReceipt == nil {
                             Text("Package update finished.").font(.callout).foregroundStyle(.secondary)
                         } else if let checked = model.checked {
                             Text("Catalog checked \(checked.formatted(date: .abbreviated, time: .shortened)).")
@@ -82,7 +83,7 @@ struct HomebrewView: View {
                         Text(notice).font(.callout)
                     }
                     if let activity = model.activity, activity.area == .updates {
-                        OperationFeedback(activity: activity.label)
+                        OperationFeedback(activity: model.activityLabel ?? activity.label)
                     } else {
                         HStack {
                             if (model.updates?.availableCount ?? 0) > 0 {
@@ -95,6 +96,15 @@ struct HomebrewView: View {
                     }
                 }
                 .padding(.vertical, 4)
+                if let receipt = model.updateReceipt {
+                    LabeledContent {
+                        Button("View Receipt…") { viewingReceipt = receipt }
+                            .buttonStyle(.bordered).buttonBorderShape(.capsule)
+                    } label: {
+                        Text("Update All receipt")
+                        Text(receipt.summary)
+                    }
+                }
                 if let updates = model.updates, !updates.formulae.isEmpty || !updates.casks.isEmpty {
                     if updates.formulae.count + updates.casks.count <= 4 {
                         packageRows(updates)
@@ -124,7 +134,7 @@ struct HomebrewView: View {
                     Text("Formulae Homebrew no longer needs.")
                 }
                 if let activity = model.activity, activity.area == .cleanup {
-                    OperationFeedback(activity: activity.label)
+                    OperationFeedback(activity: model.activityLabel ?? activity.label)
                 } else if model.noticeArea == .cleanup, let message = model.maintenanceNotice ?? model.cleanupResult {
                     Label(message, systemImage: "info.circle").font(.callout)
                 }
@@ -134,16 +144,19 @@ struct HomebrewView: View {
             }
             HomebrewMaintenanceSections(model: model)
             if let activity = model.activity, activity.area == .packages {
-                Section { OperationFeedback(activity: activity.label) }
+                Section { OperationFeedback(activity: model.activityLabel ?? activity.label) }
             }
         }
         .formStyle(.grouped)
         .task(id: model.executable) { await model.refreshServices() }
+        .sheet(item: $viewingReceipt) { receipt in
+            BrewUpdateReceiptView(receipt: receipt) { viewingReceipt = nil }
+        }
         .sheet(item: $report) { kind in
             BrewReportView(model: model, kind: kind)
         }
-        .sheet(item: $model.dependencyReview) { review in
-            BrewDependencyReviewView(model: model, review: review)
+        .sheet(item: $model.dependencyReview) { _ in
+            BrewDependencyReviewView(model: model)
         }
         .sheet(item: $model.restoreReview) { review in
             BrewRestoreReviewView(model: model, review: review)

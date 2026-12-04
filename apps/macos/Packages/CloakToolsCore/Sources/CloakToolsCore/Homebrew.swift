@@ -28,6 +28,8 @@ public struct BrewUpdates: Decodable, Equatable, Sendable {
 public enum BrewCommand: Equatable, Sendable {
     case outdated, update, upgrade, previewCleanup, cleanup, storageSizes, advisories
 
+    case authorizedInstaller(BrewInstallerPackage, upgrading: Bool)
+    case providers(BrewCommandQuery), keepDependency(BrewPackageID), versionInventory
     case available(BrewPackageKind), installed(BrewPackageKind)
     case install(BrewPackageID), uninstall(BrewPackageID)
     case info(BrewPackageID), dependents(BrewPackageID), upgradePackage(BrewPackageID)
@@ -37,6 +39,12 @@ public enum BrewCommand: Equatable, Sendable {
 
     var arguments: [String] {
         switch self {
+        case .authorizedInstaller(let package, let upgrading):
+            ["ruby", "--", Bundle.module.url(forResource: "CloakToolsCask", withExtension: "rb")?.path ?? "",
+             upgrading ? "upgrade" : "install", package.id.displayName, package.version, package.digest]
+        case .providers(let query): ["which-formula", query.name]
+        case .keepDependency(let p): ["tab", "--installed-on-request", "--formula", "--", p.name]
+        case .versionInventory: ["info", "--installed", "--json=v2"]
         case .info(let p): ["info", "--json=v2", p.kind.flag, "--", p.name]
         case .dependents(let p): ["uses", "--installed", "--", p.name]
         case .upgradePackage(let p): ["upgrade", p.kind.flag, "--", p.name]
@@ -64,6 +72,7 @@ public enum BrewCommand: Equatable, Sendable {
 
     var outputLimit: Int {
         switch self {
+        case .versionInventory: 32 * 1024 * 1024
         case .advisories, .storageSizes, .outdated, .available, .installed, .info, .dependents, .previewDependencies, .services,
              .taps, .exportTaps, .requestedFormulae: 4_194_304
         default: 32_768
@@ -99,6 +108,8 @@ public enum Homebrew {
     /// so a long upgrade or a noisy tap cannot block waiting for a pipe reader.
     public static func run(_ command: BrewCommand, at executable: URL) async throws -> String {
         let result = try await capture(command, at: executable)
+        if case .authorizedInstaller = command, result.status == 125 { throw CancellationError() }
+        if case .providers = command, result.status == 1, result.output.isEmpty, result.diagnostic.isEmpty { return "" }
         guard result.status == 0 else {
             let detail = result.diagnostic.isEmpty ? result.output : result.diagnostic
             throw BrewError(detail.isEmpty ? "Homebrew stopped with exit code \(result.status)." : String(detail.suffix(2_000)))
@@ -115,7 +126,9 @@ public enum Homebrew {
         -> (output: String, diagnostic: String, status: Int32) {
         let process = Process()
         process.executableURL = executable
-        process.arguments = command.arguments
+        let arguments = command.arguments
+        if case .authorizedInstaller = command, arguments[2].isEmpty { throw BrewError("The bundled cask installer is missing.") }
+        process.arguments = arguments
         var env = ProcessInfo.processInfo.environment
         env["PATH"] = executable.deletingLastPathComponent().path + ":" + (env["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin")
         env["LC_ALL"] = "en_US.UTF-8"
@@ -125,6 +138,14 @@ public enum Homebrew {
         env["HOMEBREW_NO_INSTALL_CLEANUP"] = "1"
         env["HOMEBREW_NO_ENV_HINTS"] = "1"
         env["HOMEBREW_NO_COLOR"] = "1"
+        if case .authorizedInstaller = command {
+            guard env["HOMEBREW_NO_SUDO", default: ""].isEmpty else {
+                throw BrewError("Your Homebrew environment disables administrator operations.")
+            }
+            env["SUDO_ASKPASS"] = "/usr/bin/false"
+            env["HOMEBREW_DEV_CMD_RUN"] = "1"
+            env["HOMEBREW_NO_ASK"] = "1"
+        }
         env["HOMEBREW_NO_SUDO"] = "1"
         if case .install = command {
             env["HOMEBREW_NO_INSTALL_UPGRADE"] = "1"

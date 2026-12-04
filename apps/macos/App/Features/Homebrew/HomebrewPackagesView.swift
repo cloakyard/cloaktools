@@ -6,6 +6,10 @@ struct HomebrewPackagesView: View {
     @Binding var query: String
     @Binding var kind: BrewPackageKind?
     let searchRequest: Int
+    @State private var lookedUp: BrewCommandQuery?
+    @State private var providers: [BrewPackageID] = []
+    @State private var lookupFailed = false
+    @State private var retryLookup = 0
     @FocusState private var searchFocused: Bool
     @State private var visibleCount = 50
     @State private var removing: BrewPackageID?
@@ -19,24 +23,31 @@ struct HomebrewPackagesView: View {
     }
 
     var body: some View {
-        let matches = model.catalog?.matching(query, kind: kind)
+        let command = BrewCommandQuery(query)
+        let names = command?.isDiagnostic == true ? [] : model.catalog?.matching(query, kind: kind) ?? []
+        let lookup = kind == .cask || model.catalog == nil ? nil : command
+        let ready = lookup != nil && lookedUp == lookup
+        let found = ready ? providers.filter { model.catalog?.contains($0) == true } : []
+        let matches = found + names.filter { !found.contains($0) }
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
                 Text(searching ? "Search results" : "Installed packages")
                     .font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
                 Spacer()
-                if let count = matches?.count {
+                if model.catalog != nil {
+                    let count = matches.count
                     Text(count == 1 ? "1 package" : "\(count.formatted()) packages")
                         .font(.callout).foregroundStyle(.secondary).monospacedDigit()
                 }
             }
             HStack(spacing: 8) {
-                WorkbenchSearchField(query: $query, prompt: "Search Homebrew packages")
+                WorkbenchSearchField(query: $query, prompt: "Search packages or commands")
                     .fixedSize(horizontal: false, vertical: true)
                     .focused($searchFocused)
+                    .help("Search by package name, command name, or a pasted command-not-found message")
                 packageTypeFilter
             }
-            if let activity = model.activity { OperationFeedback(activity: activity.label) }
+            if let activity = model.activity { OperationFeedback(activity: model.activityLabel ?? activity.label) }
             if let notice = model.packageNotice {
                 Label(notice, systemImage: "info.circle").font(.callout)
             }
@@ -50,14 +61,42 @@ struct HomebrewPackagesView: View {
                     Button("Retry") { perform(.packages) }.disabled(model.activity != nil)
                 }
             }
-            if let catalog = model.catalog, let matches {
-                results(matches, installed: catalog.installed)
-                    .id(kind)
+            if let catalog = model.catalog {
+                if let lookup, ready && lookupFailed && (lookup.isDiagnostic || matches.isEmpty) {
+                    HStack {
+                        Text("Couldn’t look up the command “\(lookup.name)”.").foregroundStyle(.secondary)
+                        Button("Retry Lookup") { retryLookup += 1 }
+                    }
+                    .font(.callout)
+                }
+                if matches.isEmpty && lookup != nil && !ready {
+                    ProgressView("Finding packages…").controlSize(.small)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    results(matches, installed: catalog.installed, command: lookup, providers: Set(found))
+                        .id(kind)
+                }
             } else {
                 Spacer()
             }
         }
         .padding(20)
+        .task(id: LookupRequest(query: lookup, location: model.executable, retry: retryLookup)) {
+            lookedUp = nil
+            providers = []
+            lookupFailed = false
+            guard let lookup else { return }
+            do {
+                try await Task.sleep(for: .milliseconds(300))
+                let result = try await model.commandProviders(for: lookup)
+                try Task.checkCancellation()
+                providers = result
+            } catch {
+                guard !Task.isCancelled else { return }
+                lookupFailed = true
+            }
+            lookedUp = lookup
+        }
         .onChange(of: searchRequest) { searchFocused = true }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -94,12 +133,19 @@ struct HomebrewPackagesView: View {
             .help("Filter packages by type")
     }
 
-    @ViewBuilder private func results(_ matches: [BrewPackageID], installed: Set<BrewPackageID>) -> some View {
+    @ViewBuilder private func results(_ matches: [BrewPackageID], installed: Set<BrewPackageID>,
+                                      command: BrewCommandQuery?, providers: Set<BrewPackageID>) -> some View {
         if matches.isEmpty {
             ContentUnavailableView {
                 Label(emptyTitle, systemImage: searching ? "magnifyingglass" : "shippingbox")
             } description: {
-                Text(searching ? "Try another package name." : "Search by name to find a package to install.")
+                if command?.isDiagnostic == true {
+                    Text("Homebrew couldn’t find a formula for this command.")
+                } else if kind == .cask && BrewCommandQuery(query)?.isDiagnostic == true {
+                    Text("Choose All Types to search for a command.")
+                } else {
+                    Text(searching ? "Try another package or command name." : "Search by name to find a package to install.")
+                }
             } actions: {
                 if kind != nil {
                     Button("Show All Types") { kind = nil }
@@ -111,7 +157,8 @@ struct HomebrewPackagesView: View {
             List {
                 if searching {
                     ForEach(matches.prefix(visibleCount)) { package in
-                        row(package, installed: package.isInstalled(in: installed))
+                        row(package, installed: package.isInstalled(in: installed),
+                            command: providers.contains(package) ? command?.name : nil)
                     }
                     if matches.count > visibleCount {
                         Button("Show More") { visibleCount += 50 }
@@ -156,10 +203,10 @@ struct HomebrewPackagesView: View {
         return order == .orderedSame ? lhs.name < rhs.name : order == .orderedAscending
     }
 
-    private func row(_ package: BrewPackageID, installed: Bool) -> some View {
+    private func row(_ package: BrewPackageID, installed: Bool, command: String? = nil) -> some View {
         let tap = package.tapName
         let typeLabel = package.kind == .cask ? "Cask" : "Formula"
-        let detail = [searching && kind == nil ? typeLabel : "", tap, searching && installed ? "Installed" : ""]
+        let detail = [command.map { "Provides " + $0 } ?? "", searching && kind == nil ? typeLabel : "", tap, searching && installed ? "Installed" : ""]
             .filter { !$0.isEmpty }.joined(separator: " · ")
         let tint = package.kind == .cask ? Color.accentColor : Color.secondary
         return HStack(spacing: 10) {
@@ -184,6 +231,7 @@ struct HomebrewPackagesView: View {
             .buttonStyle(.plain)
             .help("Show details for " + package.name)
             .accessibilityLabel("Details for \(package.name), \(typeLabel)")
+            .accessibilityValue(command.map { "Provides " + $0 } ?? "")
             if installed {
                 Button { removing = package } label: {
                     Image(systemName: "trash").frame(width: 28, height: 28).contentShape(.rect)
@@ -211,6 +259,12 @@ struct HomebrewPackagesView: View {
     private func perform(_ action: HomebrewModel.Action) {
         Task { await model.perform(action) }
     }
+}
+
+private struct LookupRequest: Equatable {
+    let query: BrewCommandQuery?
+    let location: URL?
+    let retry: Int
 }
 
 private struct PackageTypePopUp: NSViewRepresentable {
@@ -265,10 +319,6 @@ private struct PackageTypePopUp: NSViewRepresentable {
 }
 
 extension BrewPackageID {
-    var displayName: String {
-        name.split(separator: "/").last.map(String.init) ?? name
-    }
-
     var tapName: String {
         name.split(separator: "/").dropLast().joined(separator: "/")
     }
@@ -279,6 +329,7 @@ struct HomebrewFailureView: View {
 
     var body: some View {
         OperationFeedback(error: failure.title)
+        if let guidance = failure.guidance { Text(guidance).font(.callout) }
         DisclosureGroup("Homebrew details") {
             ScrollView {
                 Text(failure.detail).font(.callout.monospaced()).textSelection(.enabled)

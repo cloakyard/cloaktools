@@ -7,7 +7,8 @@ let package = Package(
     products: [.library(name: "CloakToolsCore", targets: ["CloakToolsCore"])],
     dependencies: [.package(url: "https://github.com/SDWebImage/libwebp-Xcode.git", exact: "1.6.0")],
     targets: [
-        .target(name: "CloakToolsCore", dependencies: [.product(name: "libwebp", package: "libwebp-Xcode")]),
+        .target(name: "CloakToolsCore", dependencies: [.product(name: "libwebp", package: "libwebp-Xcode")],
+                resources: [.copy("Resources/CloakToolsCask.rb"), .copy("Resources/InstallVerifiedPackage.applescript")]),
         .testTarget(name: "CloakToolsCoreTests", dependencies: ["CloakToolsCore"])
     ]
 )

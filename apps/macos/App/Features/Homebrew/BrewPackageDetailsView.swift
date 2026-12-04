@@ -24,6 +24,10 @@ struct BrewPackageDetailsView: View {
                             Text(summary).textSelection(.enabled)
                         }
                         versions(info)
+                        if offersInstall && !installed && info.supportsInstallerApproval {
+                            Label("macOS may ask you to approve this installer.", systemImage: "lock")
+                                .font(.callout).foregroundStyle(.secondary)
+                        }
                         if package.kind == .formula && !info.installedVersions.isEmpty {
                             installation(info)
                         }
@@ -31,7 +35,7 @@ struct BrewPackageDetailsView: View {
                         ProgressView("Loading package details…").controlSize(.small)
                     }
                     if offersInstall && (requestedInstall || (model.catalogNeedsReload && model.packageFailure != nil)) {
-                        if let activity = model.activity { OperationFeedback(activity: activity.label) }
+                        if let activity = model.activity { OperationFeedback(activity: model.activityLabel ?? activity.label) }
                         if let failure = model.packageFailure {
                             HomebrewFailureView(failure: failure)
                             if model.catalogNeedsReload {

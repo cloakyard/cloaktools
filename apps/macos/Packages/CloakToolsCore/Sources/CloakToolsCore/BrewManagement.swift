@@ -6,8 +6,10 @@ public struct BrewPackageDetails: Sendable {
     public let version: String?
     public let installedVersions: [String]
     public let onRequest: Bool?
+    public let supportsInstallerApproval: Bool
 
     public init(output: String, for package: BrewPackageID) throws {
+        supportsInstallerApproval = BrewInstallerPackage(metadata: output, for: package) != nil
         struct Receipt: Decodable {
             let version: String
             let installed_on_request: Bool?

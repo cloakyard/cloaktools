@@ -10,6 +10,7 @@ public struct BrewPackageID: Hashable, Identifiable, Sendable {
     public let name: String
     public let kind: BrewPackageKind
     public var id: Self { self }
+    public var displayName: String { name.split(separator: "/").last.map(String.init) ?? name }
 
     // Brew prints short names and user/tap/name references. Accept only those
     // records as command operands, including versioned names such as python@3.14.
@@ -78,6 +79,14 @@ public struct BrewCatalog: Sendable {
     }
 
     public func contains(_ package: BrewPackageID) -> Bool { packages.contains(package) }
+
+    public func commandProviders(in output: String) throws -> [BrewPackageID] {
+        let reported = try BrewPackageID.parse(output, kind: .formula)
+        return packages.filter { item in
+            reported.contains(item) || item.officialShortAlias.map(reported.contains) == true ||
+                reported.contains { $0.officialShortAlias == item }
+        }
+    }
 
     public func matching(_ query: String, kind: BrewPackageKind? = nil) -> [BrewPackageID] {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()

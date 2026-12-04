@@ -23,7 +23,7 @@ final class HomebrewModel {
     enum Action: Equatable {
         case load, check, upgrade, preview, clean, packages, refreshCatalog, storage, advisories
         case install(BrewPackageID), uninstall(BrewPackageID)
-        case upgradePackage(BrewPackageID), previewDependencies, removeDependencies
+        case upgradePackage(BrewPackageID), previewDependencies, removeDependencies, keepDependency(BrewPackageID)
         case service(BrewServiceAction, BrewPackageID)
         case importBrewfile(URL), exportBrewfile(URL), restore
 
@@ -31,7 +31,7 @@ final class HomebrewModel {
         var area: Area {
             switch self {
             case .load, .check, .upgrade, .upgradePackage: .updates
-            case .preview, .clean, .previewDependencies, .removeDependencies: .cleanup
+            case .preview, .clean, .previewDependencies, .removeDependencies, .keepDependency: .cleanup
             case .importBrewfile, .exportBrewfile, .restore: .brewfile
             case .service: .services
             case .storage, .advisories: .reports
@@ -42,6 +42,7 @@ final class HomebrewModel {
         var label: String {
             switch self {
             case .upgradePackage(let p): "Updating \(p.name)…"
+            case .keepDependency(let p): "Keeping \(p.name) installed…"
             case .previewDependencies: "Checking unused dependencies…"
             case .removeDependencies: "Removing reviewed dependencies…"
             case .service(_, let p): "Updating the \(p.name) service…"
@@ -65,6 +66,7 @@ final class HomebrewModel {
         var failure: String {
             switch self {
             case .upgradePackage(let p): "Couldn’t update \(p.name)."
+            case .keepDependency(let p): "Couldn’t finish keeping \(p.name) installed."
             case .previewDependencies, .removeDependencies: "Couldn’t finish dependency cleanup."
             case .service(_, let p): "Couldn’t change the \(p.name) service."
             case .importBrewfile: "Couldn’t read this Brewfile."
@@ -74,7 +76,7 @@ final class HomebrewModel {
             case .advisories: "Couldn’t check security advisories."
             case .load: "Couldn’t read the package list."
             case .check: "Couldn’t check for updates."
-            case .upgrade: "Homebrew couldn’t finish updating. If a package needs administrator approval, run brew upgrade in Terminal."
+            case .upgrade: "Homebrew couldn’t finish Update All."
             case .packages: "Couldn’t read the package catalog."
             case .refreshCatalog: "Couldn’t refresh the Homebrew catalog."
             case .install(let package): "Couldn’t install \(package.name)."
@@ -89,6 +91,21 @@ final class HomebrewModel {
         let action: Action
         let detail: String
         var title: String { action.failure }
+        var guidance: String? {
+            if detail.contains("macOS could not verify the installer signature") {
+                return "macOS couldn’t verify this installer. Installation stopped before approval."
+            }
+            if detail.contains("disables administrator operations") {
+                return "Your Homebrew configuration disables administrator operations."
+            }
+            let reason = detail.lowercased()
+            if reason.contains("requires sudo") || reason.contains("sudo is unavailable") ||
+                reason.contains("additional uninstall steps") || reason.contains("normal homebrew upgrade steps") ||
+                reason.contains("outside the supported installer") {
+                return "This package needs additional administrator steps. Use Homebrew in Terminal to finish."
+            }
+            return nil
+        }
     }
 
     private let locate: () -> URL?
@@ -98,6 +115,11 @@ final class HomebrewModel {
     private(set) var hasLoaded = false
     private(set) var activity: Action?
     private(set) var updates: BrewUpdates?
+    private(set) var authorizingPackage: BrewPackageID?
+    var activityLabel: String? {
+        authorizingPackage.map { "Installing \($0.name) with macOS…" } ?? activity?.label
+    }
+    private(set) var updateReceipt: BrewUpdateReceipt?
     private(set) var didUpgrade = false
     private(set) var checked: Date?
     private(set) var maintenanceFailure: Failure?
@@ -143,6 +165,7 @@ final class HomebrewModel {
         let location = locate()
         let changed = executable != location
         if changed {
+            updateReceipt = nil
             storage = nil
             cleanupEstimate = nil
             advisoryReport = nil
@@ -172,6 +195,7 @@ final class HomebrewModel {
         if case .upgradePackage(let p) = action, !canUpgrade(p) { return }
         let dependencies = dependencyReview?.packages
         let missing = restoreReview?.missing
+        if case .keepDependency(let id) = action, id.kind != .formula || dependencies?.contains(id) != true { return }
         if action == .removeDependencies && dependencies?.isEmpty != false { return }
         if action == .restore && missing?.isEmpty != false { return }
         if case .service(_, let p) = action,
@@ -208,30 +232,24 @@ final class HomebrewModel {
                 catalogNeedsReload = true
                 updates = try await readUpdates(at: location)
                 if action == .check { checked = Date() }
-            case .upgrade, .upgradePackage:
-                var command = BrewCommand.upgrade
-                if case .upgradePackage(let p) = action {
-                    updates = try await readUpdates(at: location)
-                    guard canUpgrade(p) else { maintenanceNotice = "\(p.name) no longer needs an update."; return }
-                    command = .upgradePackage(p)
-                }
+            case .upgrade:
+                try await upgradeAll(at: location)
+            case .upgradePackage(let p):
+                updates = try await readUpdates(at: location)
+                guard canUpgrade(p) else { maintenanceNotice = "\(p.name) no longer needs an update."; return }
                 catalogNeedsReload = true
                 didUpgrade = false
                 cleanupResult = nil
-                do { _ = try await run(command, location) }
+                do { try await changeWithApproval(.upgradePackage(p), package: p, at: location) }
                 catch {
-                    // Some packages can succeed before a later package fails.
                     updates = try? await readUpdates(at: location)
                     throw error
                 }
                 updates = nil
                 activity = .load
                 updates = try await readUpdates(at: location)
-                if case .upgradePackage(let p) = action, canUpgrade(p) {
-                    maintenanceNotice = "Homebrew still reports an update for \(p.name)."
-                } else {
-                    didUpgrade = true
-                }
+                if canUpgrade(p) { maintenanceNotice = "Homebrew still reports an update for \(p.name)." }
+                else { didUpgrade = true }
             case .storage:
                 storage = nil
                 cleanupEstimate = nil
@@ -267,6 +285,8 @@ final class HomebrewModel {
                 } else { cleanupResult = "Cleanup finished." }
             case .previewDependencies:
                 showDependencyReview(try await unusedDependencies(at: location), changed: false)
+            case .keepDependency(let package):
+                try await keepDependency(package, at: location)
             case .removeDependencies:
                 let current = try await unusedDependencies(at: location)
                 guard current == dependencies else {
@@ -307,11 +327,99 @@ final class HomebrewModel {
                 maintenanceNotice = remaining.isEmpty ? "Brewfile restore finished." :
                     "Homebrew finished, but these items are still missing: " + remaining.map(\.name).joined(separator: ", ")
             }
+        } catch is CancellationError {
+            let message = action == .restore ? "Restore stopped when approval was cancelled. Import the Brewfile again to review the remaining items." : "Administrator approval was cancelled."
+            if action.area == .packages { packageNotice = message } else { maintenanceNotice = message }
         } catch {
             let failure = Failure(action: activity ?? action, detail: error.localizedDescription)
             if action.area == .packages { packageFailure = failure }
             else { maintenanceFailure = failure }
         }
+    }
+
+    private func approvedInstaller(for package: BrewPackageID, at location: URL) async throws -> BrewInstallerPackage? {
+        guard package.kind == .cask else { return nil }
+        return try await BrewInstallerPackage(metadata: run(.info(package), location), for: package)
+    }
+
+    private func installWithMacOS(_ installer: BrewInstallerPackage, upgrading: Bool, at location: URL) async throws {
+        authorizingPackage = installer.id
+        defer { authorizingPackage = nil }
+        _ = try await run(.authorizedInstaller(installer, upgrading: upgrading), location)
+    }
+
+    private func changeWithApproval(_ command: BrewCommand, package: BrewPackageID, at location: URL) async throws {
+        do { _ = try await run(command, location) }
+        catch {
+            guard package.kind == .cask, BrewInstallerPackage.requiresApproval(error) else { throw error }
+            guard let installer = try await approvedInstaller(for: package, at: location) else {
+                let message = "This cask requires administrator steps beyond the supported macOS installer.\n" + error.localizedDescription
+                throw NSError(domain: "Homebrew", code: 1, userInfo: [NSLocalizedDescriptionKey: message])
+            }
+            try await installWithMacOS(installer, upgrading: command == .upgradePackage(package), at: location)
+        }
+    }
+
+    private func upgradeAll(at location: URL) async throws {
+        let planned = try await readUpdates(at: location)
+        updates = planned
+        guard planned.availableCount > 0 else { return }
+        updateReceipt = nil
+        didUpgrade = false
+        cleanupResult = nil
+        catalogNeedsReload = true
+        let before = try? await BrewVersionInventory(output: run(.versionInventory, location))
+        var commandError: Error?
+        do { _ = try await run(.upgrade, location) }
+        catch {
+            commandError = error
+            // Only retry named, still-outdated casks from this batch. Each eligible
+            // installer gets its own macOS prompt; never elevate the bulk command.
+            if BrewInstallerPackage.requiresApproval(error), let outstanding = try? await readUpdates(at: location) {
+                let plannedCasks = Set(planned.casks.filter { $0.pinned != true }.map(\.name))
+                let reported = BrewInstallerPackage.reportedInstallerTokens(in: error)
+                var retried = false
+                do {
+                    for cask in outstanding.casks where cask.pinned != true && plannedCasks.contains(cask.name) {
+                        guard let id = BrewPackageID(name: cask.name, kind: .cask), reported.contains(id.displayName),
+                              let installer = try await approvedInstaller(for: id, at: location) else { continue }
+                        try await installWithMacOS(installer, upgrading: true, at: location)
+                        retried = true
+                    }
+                    if retried, try await readUpdates(at: location).availableCount == 0 { commandError = nil }
+                } catch { commandError = error }
+            }
+        }
+        let after = try? await BrewVersionInventory(output: run(.versionInventory, location))
+        var readError: Error?
+        do { updates = try await readUpdates(at: location) }
+        catch { updates = nil; readError = error }
+        updateReceipt = BrewUpdateReceipt(planned: planned, before: before, after: after,
+                                          remaining: updates, interrupted: commandError != nil)
+        if let commandError { throw commandError }
+        if let readError { activity = .load; throw readError }
+        didUpgrade = updates?.availableCount == 0
+    }
+
+    func commandProviders(for query: BrewCommandQuery) async throws -> [BrewPackageID] {
+        guard let executable, let catalog else { return [] }
+        return try await catalog.commandProviders(in: run(.providers(query), executable))
+    }
+
+    private func keepDependency(_ package: BrewPackageID, at location: URL) async throws {
+        let current = try await unusedDependencies(at: location)
+        guard current.contains(package) else {
+            showDependencyReview(current, changed: true)
+            return
+        }
+        _ = try await run(.keepDependency(package), location)
+        // Keeping a formula can also keep dependencies it needs.
+        let remaining: [BrewPackageID]
+        do { remaining = try await unusedDependencies(at: location) }
+        catch { dependencyReview = nil; throw error }
+        showDependencyReview(remaining, changed: false)
+        maintenanceNotice = remaining.contains(package) ? "Homebrew still lists \(package.name) as unused." :
+            "\(package.name) will stay installed."
     }
 
     private func readInventory(at location: URL) async throws -> Set<BrewPackageID> {
@@ -336,7 +444,10 @@ final class HomebrewModel {
         var commandError: Error?
         let needsChange = installing ? !package.isInstalled(in: installed) : installed.contains(package)
         if needsChange {
-            do { _ = try await run(installing ? .install(package) : .uninstall(package), location) }
+            do {
+                if installing { try await changeWithApproval(.install(package), package: package, at: location) }
+                else { _ = try await run(.uninstall(package), location) }
+            }
             catch { commandError = error }
         }
         didUpgrade = false
@@ -370,7 +481,7 @@ final class HomebrewModel {
 
 
 struct BrewDependencyReview: Identifiable {
-    let id = UUID()
+    let id: UUID
     let packages: [BrewPackageID]
     let changed: Bool
 }
@@ -436,8 +547,12 @@ extension HomebrewModel {
     }
 
     private func showDependencyReview(_ packages: [BrewPackageID], changed: Bool) {
-        if packages.isEmpty { maintenanceNotice = "No unused dependencies." }
-        else { dependencyReview = BrewDependencyReview(packages: packages, changed: changed) }
+        if packages.isEmpty {
+            dependencyReview = nil
+            maintenanceNotice = "No unused dependencies."
+        } else {
+            dependencyReview = BrewDependencyReview(id: dependencyReview?.id ?? UUID(), packages: packages, changed: changed)
+        }
     }
 
     private func tapNames(at location: URL) async throws -> Set<String> {
@@ -455,10 +570,11 @@ extension HomebrewModel {
                     }
                 case .package(let package):
                     if !package.isInstalled(in: try await readInventory(at: location)) {
-                        _ = try await run(.install(package), location)
+                        try await changeWithApproval(.install(package), package: package, at: location)
                     }
                 }
-            } catch {
+            } catch is CancellationError { throw CancellationError() }
+            catch {
                 throw NSError(domain: "Homebrew", code: 1, userInfo: [NSLocalizedDescriptionKey: "\(entry.name)\n\(error.localizedDescription)"])
             }
         }

@@ -31,7 +31,7 @@ struct HomebrewMaintenanceSections: View {
                         Button("Retry") { Task { await model.refreshServices() } }
                     } else {
                         if let activity = model.activity, activity.area == .services {
-                            OperationFeedback(activity: activity.label)
+                            OperationFeedback(activity: model.activityLabel ?? activity.label)
                         }
                         ForEach(model.services) { service in
                             LabeledContent {
@@ -103,30 +103,49 @@ struct HomebrewMaintenanceSections: View {
 
 struct BrewDependencyReviewView: View {
     let model: HomebrewModel
-    let review: BrewDependencyReview
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Review unused dependencies").font(.title2.weight(.semibold))
-            Text(review.changed ? "Your installation changed. Review the updated list before removing these formulae." :
-                    "Homebrew marked these formulae as unused. Removing them uninstalls the listed packages.")
-            List(review.packages) { package in
-                Label(package.name, systemImage: "shippingbox").textSelection(.enabled)
+        if let review = model.dependencyReview {
+            VStack(alignment: .leading, spacing: 12) {
+                DialogHeading(title: "Review unused dependencies", subtitle: review.changed
+                              ? "Your installation changed. Review the remaining formulae."
+                              : "Keep any tools you use directly. Homebrew can remove the rest.",
+                              symbol: "shippingbox")
+                List(review.packages) { package in
+                    HStack {
+                        Text(package.name).textSelection(.enabled)
+                        Spacer()
+                        Button("Keep Installed") { Task { await model.perform(.keepDependency(package)) } }
+                            .buttonStyle(.bordered).buttonBorderShape(.capsule)
+                            .disabled(model.activity != nil)
+                            .accessibilityLabel("Keep \(package.name) installed")
+                            .help("Keep this formula during future dependency cleanups")
+                    }
                     .listRowSeparator(.hidden)
-            }
-            .listStyle(.inset)
-            .scrollContentBackground(.hidden)
-            DialogFooter {
-                Button("Cancel") { model.dependencyReview = nil }
-                    .keyboardShortcut(.cancelAction).modifier(DialogActionStyle())
-            } actions: {
-                Button("Remove \(review.packages.count) \(review.packages.count == 1 ? "Formula" : "Formulae")", role: .destructive) {
-                    Task { await model.perform(.removeDependencies) }
                 }
-                .modifier(DialogActionStyle()).disabled(model.activity != nil)
+                .listStyle(.inset)
+                .scrollContentBackground(.hidden)
+                if let activity = model.activity, case .keepDependency = activity {
+                    OperationFeedback(activity: model.activityLabel ?? activity.label)
+                } else if let failure = model.maintenanceFailure, case .keepDependency = failure.action {
+                    HomebrewFailureView(failure: failure)
+                } else if model.noticeArea == .cleanup, let notice = model.maintenanceNotice {
+                    Text(notice).font(.callout).foregroundStyle(.secondary)
+                }
+                DialogFooter {
+                    Button("Close") { model.dependencyReview = nil }
+                        .keyboardShortcut(.cancelAction).modifier(DialogActionStyle())
+                        .disabled(model.activity != nil)
+                } actions: {
+                    Button("Remove \(review.packages.count) \(review.packages.count == 1 ? "Formula" : "Formulae")", role: .destructive) {
+                        Task { await model.perform(.removeDependencies) }
+                    }
+                    .modifier(DialogActionStyle()).disabled(model.activity != nil)
+                }
             }
+            .padding(20).frame(width: 460, height: 360)
+            .interactiveDismissDisabled(model.activity != nil)
         }
-        .padding(20).frame(width: 440, height: 340)
     }
 }
 

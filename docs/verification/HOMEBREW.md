@@ -47,3 +47,22 @@ On 4 December 2026, View storage breakdown in the 800 pt Workbench measured the 
 The dark fixture put the highest severity first, opened the advisory disclosure and exposed its OSV link. Expanding coverage named the skipped formula. The pinned formula showed its available version, while the eligible formula offered Update & Recheck. Running that action refreshed the scan and retained its incomplete coverage notice. Homebrew 7.0.19 also produced a complete OSV report for a disposable Brewfile containing one public, uninstalled formula. The app parser read that report. Updates and partial failures used fixtures. [Security advisories](images/homebrew-security.png)
 
 The native build, 265 core tests and 55 hosted tests passed. Tests cover ranked storage, incomplete or malformed output, unavailable cleanup estimates, advisory exit codes and diagnostics, scan coverage, pinned formulae and rechecking after a partial upgrade.
+
+## Command search, dependency retention and update receipts
+
+On macOS 27.2.1, a native SwiftUI fixture exercised both light and dark appearances. Pasting `zsh: command not found: rg` showed the formula that provides the command. Installing it changed the row action to Uninstall. Searching for `rg` also preserved ordinary package-name matches. The accessibility tree exposed the provided command.
+
+Keeping one formula removed it and its required dependency from the cleanup review and updated the removal count. After an interrupted Update All, the receipt showed one observed version change and one formula that still needed attention. Each accessible row included the package, kind, outcome and observed versions. Escape dismissed the sheet. Package mutations in this walkthrough used fixture data.
+
+## Administrator approval
+
+The installed Release build showed the approval notice beside the Install action for Temurin. The bundled macOS authorization script compiled, and the installed Homebrew 7.0.19 runtime validated the official Temurin cask’s direct installer metadata. A stale checksum and an unsigned flat installer were rejected in separate checks. The fixed installer command was exercised as an ordinary user with its final installation action replaced by a test sentinel. Only the macOS authorization transport handles credentials. Apple documents the mechanism in [Technical Note TN2065](https://developer.apple.com/library/archive/technotes/tn2065/_index.html).
+
+The receipt fixture uses a temporary Caskroom and an in-memory authorization response. It exercises Homebrew’s package artifact, receipt writer and version cleanup. Cancellation preserved the old staged package and receipt. Approval finalized the new version. An upgrade requiring removal of the old payload stopped before requesting approval. Run it from the repository root with the tested Homebrew runtime.
+
+```sh
+HOMEBREW_NO_SUDO=1 HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_ANALYTICS=1 HOMEBREW_DEV_CMD_RUN=1 \
+  brew ruby -- "$PWD/scripts/fixtures/brew-installer-receipt.rb"
+```
+
+The Debug and Release builds passed, along with 270 core tests and 67 hosted tests. The adapter uses the installed Homebrew Ruby cask API, whose behavior can change across releases. A live administrator-authorized installation and the authentication choices presented on managed Macs or Touch ID hardware remain manual acceptance checks.

@@ -193,3 +193,52 @@ extension HomebrewMaintenanceTests {
         #expect(upgrades == 1 && scans == 2 && model.advisoryReport?.affected.isEmpty == true)
     }
 }
+
+extension HomebrewMaintenanceTests {
+    @Test func keepingAnUnusedFormulaRefreshesItsWholeReviewBeforeRemoval() async throws {
+        let tool = try #require(BrewPackageID(name: "tool", kind: .formula))
+        let others = try #require(BrewPackageID(name: "other", kind: .formula))
+        var candidates = "tool\nlib\nother"
+        var changed: [BrewCommand] = []
+        let model = HomebrewModel(locate: { executable }) { command, _ in
+            switch command {
+            case .outdated: return empty
+            case .previewDependencies: return candidates
+            case .keepDependency(tool): changed.append(command); candidates = "other"; return ""
+            case .removeDependencies: changed.append(command); candidates = ""; return ""
+            case .installed, .available: return ""
+            case .services: return "[]"
+            default: throw CocoaError(.fileReadUnknown)
+            }
+        }
+        await model.open()
+        await model.perform(.keepDependency(tool))
+        #expect(changed.isEmpty)
+        await model.perform(.previewDependencies)
+        let review = try #require(model.dependencyReview)
+        await model.perform(.keepDependency(tool))
+        #expect(model.dependencyReview?.id == review.id && model.dependencyReview?.packages == [others])
+        await model.perform(.keepDependency(tool))
+        await model.perform(.removeDependencies)
+        #expect(changed == [.keepDependency(tool), .removeDependencies([others])])
+    }
+
+    @Test func externalChangePreventsKeepingAStaleCandidate() async throws {
+        var candidates = "tool"
+        var writes = 0
+        let model = HomebrewModel(locate: { executable }) { command, _ in
+            switch command {
+            case .outdated: return empty
+            case .previewDependencies: return candidates
+            case .keepDependency: writes += 1; return ""
+            default: throw CocoaError(.fileReadUnknown)
+            }
+        }
+        await model.open()
+        await model.perform(.previewDependencies)
+        let tool = try #require(model.dependencyReview?.packages.first)
+        candidates = ""
+        await model.perform(.keepDependency(tool))
+        #expect(writes == 0 && model.dependencyReview == nil)
+    }
+}
