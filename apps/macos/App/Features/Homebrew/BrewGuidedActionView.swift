@@ -10,11 +10,11 @@ struct BrewGuidedActionView: View {
 
     private var heading: (String, String) {
         switch step.choice {
-        case .userInstall: ("Install for your account?", "folder")
+        case .userInstall: ("Install \(step.package.displayName) for your account?", "folder")
         case .remove, .finishUninstall: ("Uninstall \(step.package.displayName)?", "trash")
         case .replace, .confirmUpdate, .approve: ("Update \(step.package.displayName)?", "arrow.triangle.2.circlepath")
-        case .vendor: ("Continue with the developer", "arrow.up.forward.app")
-        case .developer: ("Developer instructions", "safari")
+        case .vendor: (step.operation == .uninstall ? "Open the uninstaller for \(step.package.displayName)?" : "Open the installer for \(step.package.displayName)?", "arrow.up.forward.app")
+        case .developer: ("Developer instructions for \(step.package.displayName)", "safari")
         case .retry: ("Retry \(step.package.displayName)?", "arrow.clockwise")
         }
     }
@@ -22,7 +22,7 @@ struct BrewGuidedActionView: View {
     private var subtitle: String {
         let kind = step.package.kind == .cask ? "Homebrew cask" : "Homebrew formula"
         if step.batch { return remaining == 1 ? "Update All · Last package to review" : "Update All · \(remaining) packages to review" }
-        return step.package.displayName + " · " + kind
+        return kind
     }
 
     var body: some View {

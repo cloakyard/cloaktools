@@ -4,10 +4,19 @@ import SwiftUI
 import Testing
 @testable import CloakTools
 
-@MainActor @Test func packageTypeChangesKeepSearchAndFilterInPlace() throws {
-    let model = HomebrewModel(locate: { nil })
-    func browser(_ kind: BrewPackageKind?) -> HomebrewPackagesView {
-        HomebrewPackagesView(model: model, query: .constant("demo"), kind: .constant(kind), searchRequest: 0)
+@MainActor @Test func packageTypeAndEmptyResultsKeepSearchAndFilterInPlace() async throws {
+    let model = HomebrewModel(locate: { URL(fileURLWithPath: "/fixture/bin/brew") }) { command, _ in
+        switch command {
+        case .outdated: #"{"formulae":[],"casks":[]}"#
+        case .installed(.formula), .available(.formula): "demo"
+        default: ""
+        }
+    }
+    await model.open()
+    await model.perform(.packages)
+    func browser(_ kind: BrewPackageKind?, query: String = "") -> some View {
+        HomebrewPackagesView(model: model, query: .constant(query), kind: .constant(kind), searchRequest: 0)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
     let host = NSHostingView(rootView: browser(nil))
     let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 360),
@@ -23,8 +32,9 @@ import Testing
     }
 
     var initialFrames: [NSRect]?
-    for (index, kind) in ([nil, BrewPackageKind.formula, .cask] as [BrewPackageKind?]).enumerated() {
-        host.rootView = browser(kind)
+    let states: [(BrewPackageKind?, String, Int)] = [(nil, "", 0), (.formula, "", 1), (.cask, "", 2), (nil, "missing package", 0)]
+    for (kind, query, index) in states {
+        host.rootView = browser(kind, query: query)
         window.displayIfNeeded()
         host.layoutSubtreeIfNeeded()
         let search = try #require(control(NSSearchField.self, in: host))

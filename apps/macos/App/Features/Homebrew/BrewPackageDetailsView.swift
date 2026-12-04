@@ -11,10 +11,20 @@ struct BrewPackageDetailsView: View {
     @State private var problem: String?
     @State private var retry = 0
     @State private var requestedInstall = false
+    @State private var checkingInstaller = false
+    @State private var installerNotice: String?
 
     private var installed: Bool { model.catalog.map { package.isInstalled(in: $0.installed) } ?? false }
 
     var body: some View {
+        if let step = model.guided.first(where: { !$0.batch && $0.package == package }) {
+            BrewGuidedActionView(model: model, step: step, close: done)
+        } else {
+            details
+        }
+    }
+
+    private var details: some View {
         VStack(alignment: .leading, spacing: 16) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
@@ -55,10 +65,6 @@ struct BrewPackageDetailsView: View {
                         }
                     }
                     BrewVendorFeedback(model: model, package: package)
-                    if installed && info?.hasManualInstaller == true && !model.guided.contains(where: { $0.package == package }) {
-                        Button("Continue Installation…") { Task { await model.offerStagedInstaller(package) } }
-                            .disabled(model.activity != nil)
-                    }
                     if let problem {
                         VStack(alignment: .leading, spacing: 8) {
                             Text(problem).font(.callout).textSelection(.enabled)
@@ -69,7 +75,14 @@ struct BrewPackageDetailsView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollBounceBehavior(.basedOnSize)
+            .frame(height: offersInstall ? (package.kind == .formula && installed ? 266 : 186) : nil)
 
+            if checkingInstaller {
+                OperationFeedback(activity: "Checking the installer…")
+            } else if let installerNotice {
+                Label(installerNotice, systemImage: "info.circle").font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             DialogFooter {
                 if offersInstall && !installed {
                     Button("Close", action: done)
@@ -77,6 +90,19 @@ struct BrewPackageDetailsView: View {
                         .modifier(DialogActionStyle())
                 }
             } actions: {
+                if let info, info.hasManualInstaller, installed || (!offersInstall && !info.installedVersions.isEmpty),
+                   !model.guided.contains(where: { $0.package == package }) {
+                    Button("Continue Installation…") {
+                        checkingInstaller = true
+                        installerNotice = nil
+                        Task {
+                            installerNotice = await model.offerStagedInstaller(package)
+                            checkingInstaller = false
+                        }
+                    }
+                    .modifier(DialogActionStyle())
+                    .disabled(checkingInstaller || model.activity != nil)
+                }
                 if offersInstall && !installed {
                     Button("Install") {
                         requestedInstall = true

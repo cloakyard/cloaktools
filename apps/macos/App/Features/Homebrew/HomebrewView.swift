@@ -76,13 +76,20 @@ struct HomebrewView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     if let updates = model.updates {
                         let count = updates.availableCount
+                        let pinned = updates.pinnedCount
+                        let pinnedSummary = pinned == 1 ? "1 pinned update" : "\(pinned.formatted()) pinned updates"
                         if remainingOnly {
                             Label(pending.count == 1 ? "1 update to review" : "\(pending.count) updates to review", systemImage: "list.bullet.clipboard")
                                 .font(.headline)
+                        } else if count == 0 && pinned > 0 {
+                            Label(pinnedSummary, systemImage: "pin").font(.headline)
                         } else {
                             Label(count == 0 ? "No available updates" : count == 1 ? "1 update available" : "\(count) updates available",
                               systemImage: count == 0 ? "checkmark.circle" : "arrow.down.circle")
                                 .font(.headline)
+                        }
+                        if pinned > 0 && (count > 0 || remainingOnly) {
+                            Label(pinnedSummary, systemImage: "pin").font(.callout).foregroundStyle(.secondary)
                         }
                         if model.didUpgrade && model.updateReceipt == nil {
                             Text("Package update finished.").font(.callout).foregroundStyle(.secondary)
@@ -185,7 +192,7 @@ struct HomebrewView: View {
         .onChange(of: model.guided.map(\.id)) { old, _ in
             if let current = reviewingPackage, !model.guided.contains(where: { !$0.batch && $0.package == current }) {
                 reviewingPackage = nil
-            } else if reviewingPackage == nil {
+            } else if reviewingPackage == nil && report == nil {
                 reviewingPackage = model.guided.first(where: { !$0.batch && !old.contains($0.id) })?.package
             }
         }
@@ -214,10 +221,8 @@ struct HomebrewView: View {
         }
         .sheet(item: $model.review) { review in
             VStack(alignment: .leading, spacing: 14) {
-                Label("Review cleanup", systemImage: "trash").font(.title2.bold())
-                if let estimate = review.estimate {
-                    Text("Homebrew can free approximately \(estimate).").font(.headline)
-                }
+                DialogHeading(title: "Review cleanup", subtitle: review.estimate.map { "Estimated space to free · \($0)" } ?? "Cache and old versions",
+                              symbol: "trash")
                 Text("Homebrew will remove eligible downloads, old versions and stale files. It keeps current packages and their dependencies.")
                 DisclosureGroup("Files included in cleanup") {
                     ScrollView {
@@ -232,7 +237,7 @@ struct HomebrewView: View {
                         .keyboardShortcut(.cancelAction).modifier(DialogActionStyle())
                 } actions: {
                     Button("Clean Up", role: .destructive) { perform(.clean) }
-                        .modifier(DialogActionStyle(prominent: true)).disabled(model.activity != nil)
+                        .modifier(DialogActionStyle()).disabled(model.activity != nil)
                 }
             }
             .padding(20).frame(width: 460).fixedSize(horizontal: false, vertical: true)

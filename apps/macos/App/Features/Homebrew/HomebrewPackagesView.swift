@@ -30,12 +30,14 @@ struct HomebrewPackagesView: View {
         let ready = lookup != nil && lookedUp == lookup
         let found = ready ? providers.filter { model.catalog?.contains($0) == true } : []
         let matches = found + names.filter { !found.contains($0) }
+        let waitingForLookup = matches.isEmpty && lookup != nil && !ready
+        let lookupUnavailable = matches.isEmpty && ready && lookupFailed
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
                 Text(searching ? "Search results" : "Installed packages")
                     .font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
                 Spacer()
-                if model.catalog != nil {
+                if model.catalog != nil && !waitingForLookup && !lookupUnavailable {
                     let count = matches.count
                     Text(count == 1 ? "1 package" : "\(count.formatted()) packages")
                         .font(.callout).foregroundStyle(.secondary).monospacedDigit()
@@ -64,20 +66,23 @@ struct HomebrewPackagesView: View {
                 }
             }
             if let catalog = model.catalog {
-                if let lookup, ready && lookupFailed && (lookup.isDiagnostic || matches.isEmpty) {
-                    HStack {
-                        Text("Couldn’t look up the command “\(lookup.name)”.").foregroundStyle(.secondary)
-                        Button("Retry Lookup") { retryLookup += 1 }
+                Group {
+                    if lookupUnavailable, let lookup {
+                        ContentUnavailableView {
+                            Label("Command lookup unavailable", systemImage: "exclamationmark.circle")
+                        } description: {
+                            Text("Couldn’t look up the command “\(lookup.name)”.")
+                        } actions: {
+                            Button("Retry Lookup") { retryLookup += 1 }
+                        }
+                    } else if waitingForLookup {
+                        ProgressView("Finding packages…").controlSize(.small)
+                    } else {
+                        results(matches, installed: catalog.installed, command: lookup, providers: Set(found))
+                            .id(kind)
                     }
-                    .font(.callout)
                 }
-                if matches.isEmpty && lookup != nil && !ready {
-                    ProgressView("Finding packages…").controlSize(.small)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
-                    results(matches, installed: catalog.installed, command: lookup, providers: Set(found))
-                        .id(kind)
-                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 Spacer()
             }
@@ -121,13 +126,8 @@ struct HomebrewPackagesView: View {
             }
         }
         .sheet(item: $inspecting, onDismiss: { decisionOnly = nil }) { package in
-            if let step = model.guided.first(where: { !$0.batch && $0.package == package }) {
-                BrewGuidedActionView(model: model, step: step) { inspecting = nil }
-            } else {
-                let installed = model.catalog.map { package.isInstalled(in: $0.installed) } ?? false
-                BrewPackageDetailsView(model: model, package: package, offersInstall: true) { inspecting = nil }
-                    .frame(width: 460, height: package.kind == .formula && installed ? 350 : 270)
-            }
+            BrewPackageDetailsView(model: model, package: package, offersInstall: true) { inspecting = nil }
+                .frame(width: 460)
         }
         .alert("Uninstall \(removing?.name ?? "")?", isPresented: Binding(
             get: { removing != nil }, set: { if !$0 { removing = nil } }

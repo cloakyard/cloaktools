@@ -19,6 +19,7 @@ struct BrewReportView: View {
             report
                 .navigationDestination(item: $inspecting) { package in
                     BrewPackageDetailsView(model: model, package: package) { dismiss() }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                         .navigationTitle("Package Details")
                 }
         }

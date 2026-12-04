@@ -155,8 +155,7 @@ struct BrewRestoreReviewView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Review Brewfile").font(.title2.weight(.semibold))
-            Text(review.filename).font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+            DialogHeading(title: "Review Brewfile", subtitle: review.filename, symbol: "doc.text")
             if review.missing.isEmpty && review.present.isEmpty {
                 ContentUnavailableView("Empty Brewfile", systemImage: "doc")
             } else {
@@ -180,10 +179,10 @@ struct BrewRestoreReviewView: View {
                 if review.missing.isEmpty {
                     DialogDoneButton { model.restoreReview = nil }
                 } else {
-                    Button("Add \(review.missing.count) Missing \(review.missing.count == 1 ? "Item" : "Items")") {
+                    ReviewDefaultButton(title: "Add \(review.missing.count) Missing \(review.missing.count == 1 ? "Item" : "Items")") {
                         Task { await model.perform(.restore) }
                     }
-                    .modifier(DialogActionStyle(prominent: true)).disabled(model.activity != nil)
+                    .disabled(model.activity != nil)
                 }
             }
         }

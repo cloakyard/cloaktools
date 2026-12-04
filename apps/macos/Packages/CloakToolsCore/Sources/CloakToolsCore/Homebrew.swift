@@ -17,7 +17,8 @@ public struct BrewUpdates: Decodable, Equatable, Sendable {
     public let formulae: [BrewPackage]
     public let casks: [BrewPackage]
 
-    public var availableCount: Int { (formulae + casks).count { $0.pinned != true } }
+    public var pinnedCount: Int { (formulae + casks).count { $0.pinned == true } }
+    public var availableCount: Int { formulae.count + casks.count - pinnedCount }
 
     public init(output: String) throws {
         do { self = try JSONDecoder().decode(Self.self, from: Data(output.utf8)) }

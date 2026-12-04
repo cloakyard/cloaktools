@@ -37,6 +37,27 @@ struct HomebrewModelTests {
         #expect(WorkbenchTool.matching("brew", developerEnabled: false) == [.homebrew])
     }
 
+    @Test func stagedInstallerReportsToItsSheetAndRequiresAMatchingVersion() async throws {
+        let id = try #require(BrewPackageID(name: "sample", kind: .cask))
+        var stagedVersion = "1"
+        let model = HomebrewModel(locate: { location }) { command, _ in
+            switch command {
+            case .outdated: empty
+            case .info: #"{"casks":[{"token":"sample","tap":"homebrew/cask","version":"2","artifacts":[{"installer":[{"manual":"Setup.app"}]}]}]}"#
+            case .installedPlan: #"{"version":"\#(stagedVersion)","needsRemoval":false,"receiptIDs":[]}"#
+            default: ""
+            }
+        }
+        await model.open()
+        let notice = await model.offerStagedInstaller(id)
+        #expect(notice == "Check for updates before reopening this installer.")
+        #expect(model.guided.isEmpty && model.packageNotice == nil)
+        stagedVersion = "2"
+        let nextNotice = await model.offerStagedInstaller(id)
+        #expect(nextNotice == nil)
+        #expect(model.guided.first?.choice == .vendor("2", "Setup.app"))
+    }
+
     @Test func cleanupRequiresCurrentReviewAndCanBeCancelled() async {
         var calls: [BrewCommand] = []
         var preview = "Would remove: archive\n==> This operation would free approximately 2MB of disk space."

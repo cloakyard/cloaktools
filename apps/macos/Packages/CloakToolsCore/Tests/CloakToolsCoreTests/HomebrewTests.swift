@@ -10,6 +10,7 @@ import Testing
     #expect(report.formulae.first?.installedVersions == ["1", "2"])
     #expect(report.casks.first?.name == "editor")
     #expect(report.availableCount == 1)
+    #expect(report.pinnedCount == 1)
     #expect(throws: (any Error).self) { try BrewUpdates(output: #"{"formulae":[]}"#) }
     #expect(throws: (any Error).self) { try BrewUpdates(output: "Unable to read catalog") }
 }

@@ -498,21 +498,27 @@ final class HomebrewModel {
         guided.removeAll { $0.id == step.id }
     }
 
-    func offerStagedInstaller(_ package: BrewPackageID) async {
-        guard activity == nil, let location = executable, locate() == location else { return }
+    /// Returns feedback for the requesting sheet when there is no installer to present.
+    func offerStagedInstaller(_ package: BrewPackageID) async -> String? {
+        guard activity == nil else { return "Try again when the current Homebrew operation finishes." }
+        guard let location = executable, locate() == location else { return "Homebrew is unavailable." }
+        guard !guided.contains(where: { $0.package == package }) else { return nil }
         activity = .packages
         defer { activity = nil }
-        guard let json = try? await run(.info(package), location),
-              let info = BrewCaskWorkflow(metadata: json, for: package), info.manual,
-              let path = info.manualInstaller, !guided.contains(where: { $0.package == package }) else { return }
-        guard let text = try? await run(.installedPlan(package), location),
-              let staged = try? JSONDecoder().decode(BrewInstalledCaskPlan.self, from: Data(text.utf8)),
-              staged.version == info.version else {
-            packageNotice = "Check for updates before reopening this installer."
-            return
+        guard let json = try? await run(.info(package), location) else {
+            return "Couldn’t read the installer details. Try again."
         }
+        guard let info = BrewCaskWorkflow(metadata: json, for: package), info.manual, let path = info.manualInstaller else {
+            return "This package no longer provides a graphical installer."
+        }
+        guard let text = try? await run(.installedPlan(package), location),
+              let staged = try? JSONDecoder().decode(BrewInstalledCaskPlan.self, from: Data(text.utf8)) else {
+            return "Couldn’t verify the installed version. Try again."
+        }
+        guard staged.version == info.version else { return "Check for updates before reopening this installer." }
         guided.append(.init(package: package, operation: .install, choice: .vendor(info.version, path),
                             detail: "Continue in the developer’s graphical installer.", batch: false))
+        return nil
     }
 
     func continueWith(_ step: BrewGuidedAction) async {
