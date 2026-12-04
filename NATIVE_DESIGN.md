@@ -1,5 +1,7 @@
 # CloakTools design
 
+The [macOS 27 component audit](docs/verification/MACOS-27-COMPONENT-AUDIT.md) records SDK replacements, measured Workbench clipping and the remaining modal presentation issues.
+
 The development app opens a two-column Workbench. A native source list groups Finder Tools, Files & Templates, Images, PDFs & Media, Text & Sharing, Open Links and optional Developer Tools. Within a category, section headings distinguish related tasks and each row describes the input or result. Search ranks names above capabilities and uses category matches when there is no direct match. A single result displays its ⌘Return shortcut. Back restores the originating category and query. Finder Setup opens Settings directly on Finder. The independent macOS Settings scene uses toolbar tabs and grouped forms, following CloakDrop and CloakRoll. Settings opens with ⌘, and About opens its own tab.
 
 Finder Tools groups fallback actions by the current selection: folders, files and images. The scoped New File submenu supplies the destination for templates and saved file sets. A Finder collection shows its count in a temporary menu-bar item. Clicking the count opens the existing review. Folder comparison and file-list export carry the selection forward, and a selected QR image opens directly in Read.
