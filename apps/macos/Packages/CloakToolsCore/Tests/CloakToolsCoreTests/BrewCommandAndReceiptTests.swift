@@ -69,3 +69,24 @@ import Testing
     let foreign = try #require(BrewPackageID(name: "other/tap/demo", kind: .cask))
     #expect(BrewInstallerPackage(metadata: metadata, for: foreign) == nil)
 }
+
+@Test func guidedCaskActionsUseDeclaredArtifactsAndTypedArguments() throws {
+    let p = try #require(BrewPackageID(name: "example", kind: .cask))
+    func json(_ artifacts: String, _ version: String = "1") -> String {
+        #"{"casks":[{"token":"example","tap":"homebrew/cask","version":"\#(version)","url":"https://example.org/Example.zip","sha256":"\#(String(repeating: "a", count: 64))","depends_on":{},"artifacts":\#(artifacts)}]}"#
+    }
+    let simple = try #require(BrewCaskWorkflow(metadata: json(#"[{"app":["Example.app"],"target":"/Applications/Example.app"},{"zap":[]}]"#), for: p))
+    #expect(simple.userApp)
+    #expect(BrewCaskWorkflow(metadata: json(#"[{"app":["Example.app"]},{"binary":["something"]}]"#), for: p)?.userApp == false)
+    let path = "/Applications/Example/Example Uninstaller.app"
+    let manual = json(#"[{"installer":[{"manual":"Setup.app"}]},{"uninstall":[{"script":{"executable":"\#(path)/Contents/MacOS/start"},"pkgutil":"org.example.app"}]}]"#)
+    let workflow = try #require(BrewCaskWorkflow(metadata: manual, for: p))
+    #expect(workflow.manualInstaller == "Setup.app" && workflow.graphicalUninstaller == path && workflow.receiptIDs == ["org.example.app"])
+    #expect(BrewCaskWorkflow(metadata: manual.replacingOccurrences(of: "Example Uninstaller", with: "Example Installer"), for: p)?.graphicalUninstaller == nil)
+    #expect(BrewCaskWorkflow(metadata: manual.replacingOccurrences(of: "Setup.app", with: "../Setup.app"), for: p)?.manualInstaller == nil)
+    let enclosed = json(#"[{"pkg":["Nested/Example.pkg"]}]"#)
+    #expect(BrewInstallerPackage(metadata: enclosed, for: p) != nil)
+    #expect(BrewInstallerPackage(metadata: enclosed.replacingOccurrences(of: ".zip", with: ".dmg"), for: p) != nil)
+    #expect(BrewInstallerPackage(metadata: enclosed.replacingOccurrences(of: "Nested/", with: "../"), for: p) == nil)
+    #expect(BrewCommand.installForMe(p).arguments == ["install", "--cask", "--appdir=" + FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications").path, "--", "example"])
+}

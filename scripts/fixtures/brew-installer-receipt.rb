@@ -84,3 +84,38 @@ Dir.mktmpdir("cloaktools-isolated-caskroom") do |dir|
   raise "unexpected prompts" unless requests == 3
   puts "PASS isolated Homebrew install, cancelled upgrade preserved the old receipt, approved upgrade replaced it"
 end
+
+# Use the actual Homebrew container extractor for a ZIP and a read-only disk image.
+Dir.mktmpdir("cloaktools-enclosed-package") do |dir|
+  root = Pathname(dir).realpath
+  input = root/"source"
+  input.mkpath
+  nested = input/"Vendor"
+  nested.mkpath
+  flat = nested/"Setup.pkg"
+  raise "pkgbuild failed" unless system("/usr/bin/pkgbuild", "--nopayload", "--identifier", "org.example.cloaktools-fixture", "--version", "1", flat.to_s, out: File::NULL)
+  zip = root/"Installer.zip"
+  dmg = root/"Installer.dmg"
+  raise "ZIP creation failed" unless system("/usr/bin/ditto", "-c", "-k", input.to_s, zip.to_s)
+  raise "DMG creation failed" unless system("/usr/bin/hdiutil", "create", "-quiet", "-srcfolder", input.to_s, "-volname", "CloakToolsFixture", dmg.to_s)
+  [zip, dmg].each do |archive|
+    digest = Digest::SHA256.file(archive).hexdigest
+    cask = Cask::Cask.new("enclosed-fixture", tap: CoreCaskTap.instance) do
+      version "1"
+      sha256 digest
+      url "https://example.org/#{archive.basename}"
+      pkg "Vendor/Setup.pkg"
+    end
+    BrewCaskSupport.from_verified_archive(cask, archive, digest) do |folder|
+      inner = BrewCaskSupport.contained(folder, "Vendor/Setup.pkg")
+      raise "Inner package mismatch" unless Digest::SHA256.file(inner).hexdigest == Digest::SHA256.file(flat).hexdigest
+    end
+    begin
+      BrewCaskSupport.from_verified_archive(cask, archive, "0" * 64) { raise "unexpected extraction" }
+      raise "accepted stale archive"
+    rescue => error
+      raise unless error.message == "The cask download changed."
+    end
+  end
+  puts "PASS verified ZIP and disk image extraction and pinned inner package"
+end

@@ -29,6 +29,10 @@ public enum BrewCommand: Equatable, Sendable {
     case outdated, update, upgrade, previewCleanup, cleanup, storageSizes, advisories
 
     case authorizedInstaller(BrewInstallerPackage, upgrading: Bool)
+    case installedPlan(BrewPackageID), reviewReceipts(BrewPackageID, String), removeReceipts(BrewPackageID, String, String)
+    case replaceInstaller(BrewInstallerPackage, previous: String, stamp: String)
+    case vendor(BrewPackageID, version: String, path: String, uninstall: Bool)
+    case installForMe(BrewPackageID), previewUninstall(BrewPackageID)
     case providers(BrewCommandQuery), keepDependency(BrewPackageID), versionInventory
     case available(BrewPackageKind), installed(BrewPackageKind)
     case install(BrewPackageID), uninstall(BrewPackageID)
@@ -37,36 +41,71 @@ public enum BrewCommand: Equatable, Sendable {
     case services, service(BrewServiceAction, BrewPackageID)
     case taps, exportTaps, requestedFormulae, addTap(BrewTap)
 
+    private var runner: [String] {
+        ["ruby", "--", Bundle.module.url(forResource: "CloakToolsCask", withExtension: "rb")?.path ?? ""]
+    }
+
     var arguments: [String] {
         switch self {
+        case .installedPlan(let p): return runner + ["plan", p.name]
+        case .reviewReceipts(let p, let version): return runner + ["review", p.name, version]
+        case .removeReceipts(let p, let version, let stamp): return runner + ["remove", p.name, version, stamp]
+        case .replaceInstaller(let p, let old, let stamp):
+            return runner + ["replace", p.id.displayName, p.version, p.digest, stamp, old]
+        case .vendor(let p, let version, let path, let uninstall):
+            return runner + [uninstall ? "vendor-uninstall" : "vendor-install", p.name, version, path]
+        case .installForMe(let p):
+            return ["install", "--cask", "--appdir=" + FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications").path, "--", p.name]
+        case .previewUninstall(let p): return ["uninstall", "--dry-run", p.kind.flag, "--", p.name]
         case .authorizedInstaller(let package, let upgrading):
-            ["ruby", "--", Bundle.module.url(forResource: "CloakToolsCask", withExtension: "rb")?.path ?? "",
+            return runner + [
              upgrading ? "upgrade" : "install", package.id.displayName, package.version, package.digest]
-        case .providers(let query): ["which-formula", query.name]
-        case .keepDependency(let p): ["tab", "--installed-on-request", "--formula", "--", p.name]
-        case .versionInventory: ["info", "--installed", "--json=v2"]
-        case .info(let p): ["info", "--json=v2", p.kind.flag, "--", p.name]
-        case .dependents(let p): ["uses", "--installed", "--", p.name]
-        case .upgradePackage(let p): ["upgrade", p.kind.flag, "--", p.name]
-        case .previewDependencies: ["autoremove", "--dry-run"]
-        case .removeDependencies(let packages): ["uninstall", "--formula", "--"] + packages.map(\.name)
-        case .services: ["services", "list", "--json"]
-        case .service(let action, let p): ["services", action.rawValue, p.name]
-        case .taps: ["tap"]
-        case .exportTaps: ["bundle", "dump", "--taps", "--no-describe", "--file=-"]
-        case .requestedFormulae: ["list", "--formula", "--installed-on-request", "--full-name", "-1"]
-        case .addTap(let tap): ["tap", "--", tap.name] + [tap.remote].compactMap { $0 }
-        case .available(let kind): [kind == .formula ? "formulae" : "casks"]
-        case .installed(let kind): ["list", kind.flag, "--full-name", "-1"]
-        case .install(let package): ["install", package.kind.flag, "--", package.name]
-        case .uninstall(let package): ["uninstall", package.kind.flag, "--", package.name]
-        case .outdated: ["outdated", "--json=v2"]
-        case .storageSizes: ["info", "--sizes"]
-        case .advisories: ["vulns", "--json"]
-        case .update: ["update"]
-        case .upgrade: ["upgrade"]
-        case .previewCleanup: ["cleanup", "--scrub", "--dry-run"]
-        case .cleanup: ["cleanup", "--scrub"]
+        case .providers(let query): return ["which-formula", query.name]
+        case .keepDependency(let p): return ["tab", "--installed-on-request", "--formula", "--", p.name]
+        case .versionInventory: return ["info", "--installed", "--json=v2"]
+        case .info(let p): return ["info", "--json=v2", p.kind.flag, "--", p.name]
+        case .dependents(let p): return ["uses", "--installed", "--", p.name]
+        case .upgradePackage(let p): return ["upgrade", p.kind.flag, "--", p.name]
+        case .previewDependencies: return ["autoremove", "--dry-run"]
+        case .removeDependencies(let packages): return ["uninstall", "--formula", "--"] + packages.map(\.name)
+        case .services: return ["services", "list", "--json"]
+        case .service(let action, let p): return ["services", action.rawValue, p.name]
+        case .taps: return ["tap"]
+        case .exportTaps: return ["bundle", "dump", "--taps", "--no-describe", "--file=-"]
+        case .requestedFormulae: return ["list", "--formula", "--installed-on-request", "--full-name", "-1"]
+        case .addTap(let tap): return ["tap", "--", tap.name] + [tap.remote].compactMap { $0 }
+        case .available(let kind): return [kind == .formula ? "formulae" : "casks"]
+        case .installed(let kind): return ["list", kind.flag, "--full-name", "-1"]
+        case .install(let package): return ["install", package.kind.flag, "--", package.name]
+        case .uninstall(let package): return ["uninstall", package.kind.flag, "--", package.name]
+        case .outdated: return ["outdated", "--json=v2"]
+        case .storageSizes: return ["info", "--sizes"]
+        case .advisories: return ["vulns", "--json"]
+        case .update: return ["update"]
+        case .upgrade: return ["upgrade"]
+        case .previewCleanup: return ["cleanup", "--scrub", "--dry-run"]
+        case .cleanup: return ["cleanup", "--scrub"]
+        }
+    }
+
+    var usesCaskRunner: Bool {
+        switch self {
+        case .installedPlan, .reviewReceipts, .removeReceipts, .replaceInstaller, .vendor, .authorizedInstaller: true
+        default: false
+        }
+    }
+
+    var requestsAdministrator: Bool {
+        switch self {
+        case .removeReceipts, .replaceInstaller, .authorizedInstaller: true
+        default: false
+        }
+    }
+
+    var isInstall: Bool {
+        switch self {
+        case .install, .installForMe: true
+        default: false
         }
     }
 
@@ -107,8 +146,15 @@ public enum Homebrew {
     /// Keep subprocess output in memory. Drain both pipes even after the display limit
     /// so a long upgrade or a noisy tap cannot block waiting for a pipe reader.
     public static func run(_ command: BrewCommand, at executable: URL) async throws -> String {
+        if case .installForMe = command {
+            let folder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            guard folder.resolvingSymlinksInPath().standardizedFileURL.path == folder.standardizedFileURL.path else {
+                throw BrewError("Your personal Applications folder points to another location.")
+            }
+        }
         let result = try await capture(command, at: executable)
-        if case .authorizedInstaller = command, result.status == 125 { throw CancellationError() }
+        if command.usesCaskRunner, result.status == 125 { throw CancellationError() }
         if case .providers = command, result.status == 1, result.output.isEmpty, result.diagnostic.isEmpty { return "" }
         guard result.status == 0 else {
             let detail = result.diagnostic.isEmpty ? result.output : result.diagnostic
@@ -127,7 +173,7 @@ public enum Homebrew {
         let process = Process()
         process.executableURL = executable
         let arguments = command.arguments
-        if case .authorizedInstaller = command, arguments[2].isEmpty { throw BrewError("The bundled cask installer is missing.") }
+        if command.usesCaskRunner, arguments[2].isEmpty { throw BrewError("The bundled cask installer is missing.") }
         process.arguments = arguments
         var env = ProcessInfo.processInfo.environment
         env["PATH"] = executable.deletingLastPathComponent().path + ":" + (env["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin")
@@ -138,16 +184,17 @@ public enum Homebrew {
         env["HOMEBREW_NO_INSTALL_CLEANUP"] = "1"
         env["HOMEBREW_NO_ENV_HINTS"] = "1"
         env["HOMEBREW_NO_COLOR"] = "1"
-        if case .authorizedInstaller = command {
+        if command.requestsAdministrator {
             guard env["HOMEBREW_NO_SUDO", default: ""].isEmpty else {
                 throw BrewError("Your Homebrew environment disables administrator operations.")
             }
             env["SUDO_ASKPASS"] = "/usr/bin/false"
-            env["HOMEBREW_DEV_CMD_RUN"] = "1"
+
             env["HOMEBREW_NO_ASK"] = "1"
         }
+        if command.usesCaskRunner { env["HOMEBREW_DEV_CMD_RUN"] = "1" }
         env["HOMEBREW_NO_SUDO"] = "1"
-        if case .install = command {
+        if command.isInstall {
             env["HOMEBREW_NO_INSTALL_UPGRADE"] = "1"
             env["HOMEBREW_NO_ASK"] = "1"
         }

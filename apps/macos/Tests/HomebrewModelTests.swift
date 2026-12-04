@@ -15,7 +15,7 @@ struct HomebrewModelTests {
         var list = pending
         let model = HomebrewModel(locate: { installed }) { command, _ in
             calls.append(command)
-            if command == .upgrade { list = empty }
+            if case .upgradePackage = command { list = empty }
             if command == .versionInventory {
                 let version = list == empty ? "2" : "1"
                 return #"{"formulae":[{"full_name":"demo","installed":[{"version":"\#(version)"}]}],"casks":[]}"#
@@ -31,7 +31,8 @@ struct HomebrewModelTests {
         await model.perform(.upgrade)
         await model.perform(.upgrade)
         #expect(model.updates?.availableCount == 0 && model.didUpgrade && model.maintenanceFailure == nil)
-        #expect(calls == [.outdated, .update, .outdated, .outdated, .versionInventory, .upgrade, .versionInventory, .outdated])
+        let target = BrewPackageID(name: "demo", kind: .formula)!
+        #expect(calls == [.outdated, .update, .outdated, .outdated, .versionInventory, .upgradePackage(target), .versionInventory, .outdated])
         #expect(model.updateReceipt?.entries.first?.outcome == .updated && model.updateReceipt?.entries.first?.after == ["2"])
         #expect(WorkbenchTool.matching("brew", developerEnabled: false) == [.homebrew])
     }
@@ -79,6 +80,8 @@ struct HomebrewModelTests {
           'list --formula --full-name -1') echo same ;;
           'list --cask --full-name -1') if test -f cask; then echo same; fi ;;
           'outdated --json=v2') echo '{"formulae":[],"casks":[]}' ;;
+          'info --json=v2 --cask -- same') echo '{"casks":[{"token":"same","tap":"homebrew/cask","version":"1","artifacts":[]}]}' ;;
+          ruby*'plan same') echo '{"version":"1","needsRemoval":false,"receiptIDs":[]}' ;;
           'install --cask -- same') touch cask; echo install >> actions ;;
           'uninstall --cask -- same') rm cask; echo uninstall >> actions ;;
           'uninstall --formula -- same') echo 'Required by another package' >&2; exit 1 ;;
@@ -188,14 +191,15 @@ struct HomebrewModelTests {
 
     @Test func excludesOverlappingActionsAndReconcilesPartialUpgrades() async {
         var calls: [BrewCommand] = []
+        let target = BrewPackageID(name: "demo", kind: .formula)!
         let gate = AsyncStream<Void>.makeStream()
         let model = HomebrewModel(locate: { location }) { command, _ in
             calls.append(command)
-            if command == .upgrade {
+            if command == .upgradePackage(target) {
                 for await _ in gate.stream { break }
                 throw CocoaError(.fileWriteNoPermission)
             }
-            return calls.contains(.upgrade) ? empty : pending
+            return calls.contains(.upgradePackage(target)) ? empty : pending
         }
         await model.open()
         let task = Task { await model.perform(.upgrade) }
@@ -204,8 +208,8 @@ struct HomebrewModelTests {
         await model.perform(.upgrade)
         gate.continuation.finish()
         await task.value
-        #expect(calls == [.outdated, .outdated, .versionInventory, .upgrade, .versionInventory, .outdated])
-        #expect(model.maintenanceFailure != nil && model.updates?.availableCount == 0)
+        #expect(calls == [.outdated, .outdated, .versionInventory, .upgradePackage(target), .versionInventory, .outdated])
+        #expect(model.guided.isEmpty && model.updates?.availableCount == 0)
     }
 }
 
@@ -249,20 +253,26 @@ extension HomebrewModelTests {
 }
 
 extension HomebrewModelTests {
-    @Test func bulkApprovalOnlyRetriesTheNamedOutdatedInstallerAndKeepsTheReceipt() async throws {
+    @Test func bulkFinishesOtherPackagesBeforeOfferingAdministratorApproval() async throws {
         let named = try #require(BrewPackageID(name: "big-demo", kind: .cask))
         let digest = String(repeating: "a", count: 64)
         var observed: [BrewPackageID] = []
-        var upgraded = false
+        var upgraded = false, otherUpdated = false
         let model = HomebrewModel(locate: { location }) { command, _ in
             switch command {
             case .outdated:
-                let namedRow = upgraded ? "" : #",{"name":"big-demo","installed_versions":["1"],"current_version":"2"}"#
-                return #"{"formulae":[],"casks":[{"name":"demo","installed_versions":["1"],"current_version":"2"}\#(namedRow)]}"#
+                let namedRow = upgraded ? "" : #"{"name":"big-demo","installed_versions":["1"],"current_version":"2"}"#
+                let other = otherUpdated ? "" : #"{"name":"demo","installed_versions":["1"],"current_version":"2"}"#
+                return #"{"formulae":[],"casks":[\#([namedRow, other].filter { !$0.isEmpty }.joined(separator: ","))]}"#
             case .versionInventory:
                 let version = upgraded ? "2" : "1"
-                return #"{"formulae":[],"casks":[{"full_token":"demo","installed":"1"},{"full_token":"big-demo","installed":"\#(version)"}]}"#
-            case .upgrade:
+                let otherVersion = otherUpdated ? "2" : "1"
+                return #"{"formulae":[],"casks":[{"full_token":"demo","installed":"\#(otherVersion)"},{"full_token":"big-demo","installed":"\#(version)"}]}"#
+            case .installedPlan: return #"{"version":"1","needsRemoval":false,"receiptIDs":[]}"#
+            case .upgradePackage(let id) where id != named:
+                otherUpdated = true
+                return ""
+            case .upgradePackage:
                 throw NSError(domain: "QA", code: 1, userInfo: [NSLocalizedDescriptionKey: "Error: big-demo: The pkg artifact requires sudo, but sudo is unavailable."])
             case .info(let id):
                 observed.append(id)
@@ -276,7 +286,115 @@ extension HomebrewModelTests {
         }
         await model.open()
         await model.perform(.upgrade)
-        #expect(observed == [named] && model.maintenanceFailure != nil)
-        #expect(model.updateReceipt?.entries.map(\.outcome) == [.updated, .needsAttention])
+        #expect(observed.map(\.name) == ["big-demo","demo"] && otherUpdated && !upgraded)
+        #expect(model.updateReceipt?.entries.map(\.outcome) == [.needsAttention, .updated])
+        let decision = try #require(model.guided.first)
+        await model.continueWith(decision)
+        #expect(upgraded && model.guided.isEmpty)
+        #expect(model.updateReceipt?.entries.map(\.outcome) == [.updated, .updated])
+    }
+}
+
+extension HomebrewModelTests {
+    @Test func personalInstallRequiresAChoiceAndRechecksInventory() async throws {
+        let id = try #require(BrewPackageID(name: "sample", kind: .cask))
+        var installed = false, attempts = 0
+        let model = HomebrewModel(locate: { location }) { command, _ in
+            switch command {
+            case .available(.cask): return "sample"
+            case .installed(.cask): return installed ? "sample" : ""
+            case .outdated: return empty
+            case .info: return #"{"casks":[{"version":"1","token":"sample","tap":"homebrew/cask","artifacts":[{"app":["Sample.app"],"target":"/Applications/Sample.app"}]}]}"#
+            case .install: throw NSError(domain: "brew", code: 1, userInfo: [NSLocalizedDescriptionKey: "Permission denied in /Applications/Sample.app"])
+            case .installForMe(id): attempts += 1; installed = true; return ""
+            default: return ""
+            }
+        }
+        await model.open(); await model.perform(.packages)
+        await model.perform(.install(id))
+        let first = try #require(model.guided.first)
+        #expect(first.choice == .userInstall && attempts == 0)
+        model.skip(first)
+        await model.continueWith(first)
+        #expect(attempts == 0)
+        await model.perform(.install(id))
+        await model.continueWith(try #require(model.guided.first))
+        #expect(attempts == 1 && model.catalog?.installed == [id] && model.guided.isEmpty)
+    }
+
+    @Test func receiptUpgradeRequiresReviewAndCarriesTheExactOldVersion() async throws {
+        let id = try #require(BrewPackageID(name: "sample", kind: .cask))
+        let digest = String(repeating: "a", count: 64)
+        var changes = 0, outdated = true
+        let model = HomebrewModel(locate: { location }) { command, _ in
+            switch command {
+            case .outdated: return outdated ? #"{"formulae":[],"casks":[{"name":"sample","installed_versions":["1"],"current_version":"2"}]}"# : empty
+            case .info: return #"{"casks":[{"token":"sample","version":"2","tap":"homebrew/cask","url":"https://example.org/Sample.dmg","sha256":"\#(digest)","depends_on":{},"artifacts":[{"pkg":["Sample.pkg"]}]}]}"#
+            case .installedPlan: return #"{"version":"1","needsRemoval":true,"receiptIDs":["org.example.sample"]}"#
+            case .reviewReceipts(id, "1"): return #"{"stamp":"\#(digest)","bundles":["Sample.app"]}"#
+            case .replaceInstaller(let p, let old, let stamp):
+                #expect(old == "1" && stamp == digest && p.id == id); changes += 1; outdated = false; return ""
+            case .installed(.cask): return "sample"
+            case .upgradePackage: Issue.record("Homebrew ran before the removal review"); return ""
+            default: return ""
+            }
+        }
+        await model.open(); await model.perform(.upgradePackage(id))
+        let choice = try #require(model.guided.first)
+        #expect(choice.detail.contains("version 1") && changes == 0)
+        await model.continueWith(choice)
+        #expect(changes == 1 && model.guided.isEmpty && model.updates?.availableCount == 0)
+    }
+
+    @Test func vendorHandoffDistinguishesExternalInstallationFromHomebrewStaging() async throws {
+        let id = try #require(BrewPackageID(name: "sample", kind: .cask))
+        var vendorInstalled = false
+        let model = HomebrewModel(vendorEvidence: { _ in vendorInstalled ? ["org.example.sample 1"] : [] }, locate: { location }) { command, _ in
+            switch command {
+            case .available(.cask): return "sample"
+            case .info: return #"{"casks":[{"token":"sample","tap":"homebrew/cask","version":"1","artifacts":[{"installer":[{"manual":"Setup.app"}]}]}]}"#
+            case .outdated: return empty
+            case .install: throw NSError(domain: "brew", code: 1, userInfo: [NSLocalizedDescriptionKey: "The installer requires sudo"])
+            case .vendor(id, "1", "Setup.app", false): vendorInstalled = true; return ""
+            default: return ""
+            }
+        }
+        await model.open(); await model.perform(.packages); await model.perform(.install(id))
+        let step = try #require(model.guided.first)
+        #expect(step.button == "Open Installer" && !vendorInstalled)
+        await model.continueWith(step)
+        #expect(model.vendorMessages[id] == "Installed outside Homebrew." && model.catalog?.installed.isEmpty == true)
+    }
+}
+
+extension HomebrewModelTests {
+    @Test func reviewAndFinishReceiptRemovalWithoutRepeatingThePrivilegedStep() async throws {
+        let id = try #require(BrewPackageID(name: "sample", kind: .cask))
+        var managed = true, removals = 0, ordinaryAttempts = 0
+        let model = HomebrewModel(locate: { location }) { command, _ in
+            switch command {
+            case .available(.cask): return "sample"
+            case .installed(.cask): return managed ? "sample" : ""
+            case .outdated: return empty
+            case .installedPlan: return #"{"version":"1","needsRemoval":true,"receiptIDs":["org.example.sample"]}"#
+            case .reviewReceipts: return #"{"stamp":"reviewed","bundles":["Sample.app"]}"#
+            case .removeReceipts(id, "1", "reviewed"): removals += 1; return ""
+            case .uninstall(id):
+                ordinaryAttempts += 1
+                if ordinaryAttempts == 1 { throw CocoaError(.fileWriteNoPermission) }
+                managed = false
+                return ""
+            default: return ""
+            }
+        }
+        await model.open(); await model.perform(.packages)
+        #expect(await model.prepareRemoval(id))
+        let review = try #require(model.guided.first)
+        #expect(removals == 0 && review.detail.contains("Sample.app"))
+        await model.continueWith(review)
+        let finish = try #require(model.guided.first)
+        #expect(finish.choice == .finishUninstall && managed)
+        await model.continueWith(finish)
+        #expect(removals == 1 && ordinaryAttempts == 2 && model.guided.isEmpty && model.catalog?.installed.isEmpty == true)
     }
 }

@@ -4,10 +4,11 @@ require "cask/cask_loader"
 require "cask/installer"
 require "digest"
 require "open3"
+require_relative "BrewCaskSupport"
 
 class VerifiedPackageCommand < SystemCommand
   class << self
-    attr_accessor :package_path, :digest, :label
+    attr_accessor :package_path, :digest, :label, :replacement
 
     def run!(executable, **options)
       return super unless options[:sudo] || options[:sudo_as_root]
@@ -22,6 +23,11 @@ class VerifiedPackageCommand < SystemCommand
       unless system("/usr/sbin/spctl", "--assess", "--type", "install", package_path) &&
              system("/usr/sbin/pkgutil", "--check-signature", package_path, out: File::NULL)
         raise "macOS could not verify the installer signature."
+      end
+      if replacement
+        stamp, ids = replacement
+        BrewCaskSupport.receipts("replace", label.split.first, stamp, ids, source: package_path, digest: digest)
+        return
       end
       script = File.join(__dir__, "InstallVerifiedPackage.applescript")
       output, status = Open3.capture2e("/usr/bin/osascript", script, package_path, digest, label)
@@ -48,32 +54,36 @@ module CloakToolsCask
     artifacts.first
   end
 
-  def run(mode, token, version, digest)
+  def run(mode, token, version = nil, digest = nil, stamp = nil, expected_old = nil)
     raise "Homebrew must run as the desktop user." if Process.uid.zero? || Process.euid.zero?
-    unless ["install", "upgrade", "inspect"].include?(mode) && token&.match?(/\A[a-z0-9][a-z0-9+@._-]*\z/) &&
+    if ["plan", "review", "remove", "vendor-install", "vendor-uninstall"].include?(mode)
+      raise "Invalid package name." unless token&.match?(%r{\A(?:[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/)?[A-Za-z0-9][A-Za-z0-9+@._-]*\z})
+      return BrewCaskSupport.vendor(mode, token, version, digest) if mode.start_with?("vendor-")
+      old = BrewCaskSupport.old_cask(token)
+      plan = BrewCaskSupport.plan(old)
+      return puts(JSON.generate(plan)) if mode == "plan"
+      raise "The installed version changed. Review it again." unless old.version.to_s == version
+      return puts(BrewCaskSupport.receipts(mode, old.token, digest || "", plan[:receiptIDs]))
+    end
+    unless ["install", "upgrade", "replace", "inspect"].include?(mode) && token&.match?(/\A[a-z0-9][a-z0-9+@._-]*\z/) &&
            version&.match?(/\A[A-Za-z0-9][A-Za-z0-9+._,:@-]{0,99}\z/) &&
            digest&.match?(/\A[0-9a-f]{64}\z/)
       raise "Invalid installer request."
     end
     cask = Cask::CaskLoader.load("homebrew/cask/#{token}")
-    upgrade = mode == "upgrade"
+    upgrade = ["upgrade", "replace"].include?(mode)
+    VerifiedPackageCommand.replacement = nil
     raise "The installed state changed. Refresh Homebrew first." unless mode == "inspect" || cask.installed? == upgrade
     requested = true
     if upgrade
       raise "This cask is pinned." if cask.pinned?
       old = Cask::CaskLoader.load_from_installed_caskfile(cask.installed_caskfile, api_fallback: false)
       raise "Could not verify the installed cask." unless old && old.token == token && old.tap&.name == "homebrew/cask"
-      unless old.staged_path.parent == cask.caskroom_path && old.staged_path.directory? && !old.staged_path.symlink?
-        raise "Could not verify the staged version of the installed cask."
-      end
-      staged = old.staged_path.children
-      unless staged.one? && staged.first.extname.downcase == ".pkg" && staged.first.file? && !staged.first.symlink?
-        raise "The installed version needs its normal Homebrew upgrade steps."
-      end
-      # Compact receipts may omit the install-only pkg. All old removal steps
-      # must be known and empty before we can leave the old payload in place.
-      if old.artifacts.any? { |a| ![:pkg, :uninstall, :zap].include?(a.class.dsl_key) ||
-                                  (a.is_a?(Cask::Artifact::Uninstall) && !a.directives.empty?) }
+      plan = BrewCaskSupport.plan(old)
+      if mode == "replace"
+        raise "The removal plan changed. Review it again." unless expected_old == old.version.to_s && !plan[:receiptIDs].empty? && stamp&.match?(/\A[0-9a-f]{64}\z/)
+        VerifiedPackageCommand.replacement = [stamp, plan[:receiptIDs]]
+      elsif plan[:needsRemoval] || old.artifacts.any? { |a| ![:pkg, :zap, :uninstall].include?(a.class.dsl_key) }
         raise "This cask needs additional uninstall steps before it can be updated."
       end
       return if old.version.to_s == version
@@ -85,7 +95,7 @@ module CloakToolsCask
       requested = old_tab.tabfile.nil? || old_tab.installed_on_request == true
     end
     unless cask.tap&.name == "homebrew/cask" && cask.token == token && cask.version.to_s == version &&
-           cask.sha256.to_s == digest && cask.url.to_s.match?(%r{\Ahttps://[^?#]+\.pkg(?:[?#].*)?\z}i)
+           cask.sha256.to_s == digest && cask.url.to_s.match?(%r{\Ahttps://[^?#]+\.(?:pkg|dmg|zip)(?:[?#].*)?\z}i)
       raise "The cask changed. Refresh Homebrew and review the package again."
     end
     if Array(cask.depends_on&.formula).any? || Array(cask.depends_on&.cask).any?
@@ -103,8 +113,18 @@ module CloakToolsCask
     # These flat packages install over the old payload. Keep its staged files
     # and receipt through approval. Homebrew cleans only the new version if the
     # user cancels. Retire the old version after the new receipt is written.
-    Cask::Installer.new(cask, command: VerifiedPackageCommand, require_sha: true,
-                        installed_on_request: requested, upgrade: upgrade).install
+    worker = Cask::Installer.new(cask, command: VerifiedPackageCommand, require_sha: true,
+                                 installed_on_request: requested, upgrade: upgrade)
+    unless cask.url.to_s.match?(%r{\.pkg(?:[?#].*)?\z}i)
+      rel = artifact.path.relative_path_from(cask.staged_path).to_s
+      worker.prelude
+      BrewCaskSupport.from_verified_archive(cask, worker.download, digest) do |root|
+        inner = BrewCaskSupport.contained(root, rel)
+        raise "The enclosed installer is not a flat package." unless inner.file? && inner.extname.downcase == ".pkg"
+        VerifiedPackageCommand.digest = Digest::SHA256.file(inner).hexdigest
+      end
+    end
+    worker.install
     Cask::Installer.new(old, command: VerifiedPackageCommand, upgrade: true).purge_versioned_files if upgrade
   end
 end

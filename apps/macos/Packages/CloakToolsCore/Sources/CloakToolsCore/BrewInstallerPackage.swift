@@ -1,6 +1,6 @@
 import Foundation
 
-/// A direct, checksummed installer from the official cask catalog. Both the
+/// A checksummed installer from the official cask catalog. Both the
 /// unprivileged cask runner and the privileged installer verify this identity.
 public struct BrewInstallerPackage: Equatable, Sendable {
     public let id: BrewPackageID
@@ -17,14 +17,14 @@ public struct BrewInstallerPackage: Equatable, Sendable {
               let digest = cask["sha256"] as? String,
               digest.range(of: #"\A[0-9a-f]{64}\z"#, options: .regularExpression) != nil,
               let address = cask["url"] as? String, let url = URL(string: address),
-              url.scheme == "https", url.pathExtension.lowercased() == "pkg",
+              url.scheme == "https", ["pkg", "dmg", "zip"].contains(url.pathExtension.lowercased()),
               let dependencies = cask["depends_on"] as? [String: Any],
               dependencies["formula"] == nil, dependencies["cask"] == nil,
               let artifacts = cask["artifacts"] as? [[String: Any]],
               artifacts.allSatisfy({ $0.count == 1 && $0.keys.allSatisfy { ["pkg", "uninstall", "zap"].contains($0) } }),
               artifacts.filter({ $0["pkg"] != nil }).count == 1,
               let pkg = artifacts.compactMap({ $0["pkg"] as? [String] }).first,
-              pkg.count == 1, pkg[0].lowercased().hasSuffix(".pkg") else { return nil }
+              pkg.count == 1, !pkg[0].hasPrefix("/"), !pkg[0].split(separator: "/").contains(".."), pkg[0].lowercased().hasSuffix(".pkg") else { return nil }
         self.id = id
         self.version = version
         self.digest = digest

@@ -16,6 +16,7 @@ struct HomebrewMaintenanceTests {
         let model = HomebrewModel(locate: { executable }) { command, _ in
             if command == .outdated { return report }
             changes.append(command)
+            if case .installedPlan = command { return #"{"version":"1","needsRemoval":false,"receiptIDs":[]}"# }
             return ""
         }
         await model.open()
@@ -23,7 +24,7 @@ struct HomebrewMaintenanceTests {
         await model.perform(.upgradePackage(app))
         report = empty
         await model.perform(.upgradePackage(app))
-        #expect(changes == [.upgradePackage(app)])
+        #expect(changes == [.info(app), .installedPlan(app), .upgradePackage(app)])
         #expect(model.updates?.availableCount == 0)
     }
 
@@ -73,6 +74,7 @@ struct HomebrewMaintenanceTests {
             switch command {
             case .outdated: return empty
             case .services: return "[]"
+            case .info: return #"{"casks":[{"token":"app","tap":"homebrew/cask","version":"1","artifacts":[]}]}"#
             case .exportTaps: return #"tap "owner/tap""#
             case .requestedFormulae: return "one\ntwo"
             case .installed(.formula): return installed.sorted().joined(separator: "\n")

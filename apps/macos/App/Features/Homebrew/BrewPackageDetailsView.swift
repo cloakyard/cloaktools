@@ -23,7 +23,9 @@ struct BrewPackageDetailsView: View {
                         if let summary = info.summary, !summary.isEmpty {
                             Text(summary).textSelection(.enabled)
                         }
-                        versions(info)
+                        BrewVersionSummary(installedLabel: info.hasManualInstaller ? "Homebrew version" : "Installed version",
+                                           installed: info.installedVersions.isEmpty ? "Not installed" : info.installedVersions.joined(separator: ", "),
+                                           latest: info.version)
                         if offersInstall && !installed && info.supportsInstallerApproval {
                             Label("macOS may ask you to approve this installer.", systemImage: "lock")
                                 .font(.callout).foregroundStyle(.secondary)
@@ -45,6 +47,11 @@ struct BrewPackageDetailsView: View {
                         } else if let notice = model.packageNotice {
                             Text(notice).font(.callout)
                         }
+                    }
+                    BrewVendorFeedback(model: model, package: package)
+                    if installed && info?.hasManualInstaller == true && !model.guided.contains(where: { $0.package == package }) {
+                        Button("Continue Installation…") { Task { await model.offerStagedInstaller(package) } }
+                            .disabled(model.activity != nil)
                     }
                     if let problem {
                         VStack(alignment: .leading, spacing: 8) {
@@ -76,7 +83,7 @@ struct BrewPackageDetailsView: View {
                     }
                     .keyboardShortcut(.defaultAction)
                     .modifier(DialogActionStyle(prominent: true))
-                    .disabled(!model.canInstall(package))
+                    .disabled(!model.canInstall(package) || model.guided.contains { $0.package == package })
                 } else {
                     DialogDoneButton(action: done)
                 }
@@ -112,24 +119,6 @@ struct BrewPackageDetailsView: View {
             .accessibilityAddTraits(.isHeader)
     }
 
-    private func versions(_ info: BrewPackageDetails) -> some View {
-        HStack(alignment: .top, spacing: 16) {
-            version("Installed version", value: info.installedVersions.isEmpty ? "Not installed" : info.installedVersions.joined(separator: ", "))
-            if let latest = info.version { version("Available version", value: latest) }
-        }
-        .padding(12)
-        .background(.background.secondary, in: .rect(cornerRadius: 12))
-    }
-
-    private func version(_ label: LocalizedStringKey, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.subheadline).foregroundStyle(.secondary)
-            Text(value).font(.headline).monospacedDigit().textSelection(.enabled)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-    }
-
     private func installation(_ info: BrewPackageDetails) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Installation").font(.headline).accessibilityAddTraits(.isHeader)
@@ -155,4 +144,29 @@ struct BrewPackageDetailsView: View {
             }
         }
     }
+}
+
+struct BrewVersionSummary: View {
+    var installedLabel: LocalizedStringKey = "Installed version"
+    let installed: String
+    let latest: String?
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 16) {
+            version(installedLabel, value: installed)
+            if let latest { version("Available version", value: latest) }
+        }
+        .padding(12)
+        .background(.background.secondary, in: .rect(cornerRadius: 12))
+    }
+
+    private func version(_ label: LocalizedStringKey, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label).font(.subheadline).foregroundStyle(.secondary)
+            Text(value).font(.headline).monospacedDigit().textSelection(.enabled)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
 }

@@ -24,7 +24,7 @@ struct BrewUpdateReceiptView: View {
         VStack(alignment: .leading, spacing: 14) {
             DialogHeading(title: "Update receipt", subtitle: receipt.summary, symbol: "list.bullet.rectangle")
             if receipt.interrupted {
-                Label("Homebrew stopped before finishing Update All.", systemImage: "exclamationmark.circle")
+                Label("Some updates still need attention.", systemImage: "exclamationmark.circle")
                     .font(.callout)
             }
             if !receipt.checkedRemaining {

@@ -1,5 +1,6 @@
 import CloakToolsCore
 import Foundation
+import AppKit
 import Observation
 
 struct BrewCleanupReview: Identifiable {
@@ -102,12 +103,13 @@ final class HomebrewModel {
             if reason.contains("requires sudo") || reason.contains("sudo is unavailable") ||
                 reason.contains("additional uninstall steps") || reason.contains("normal homebrew upgrade steps") ||
                 reason.contains("outside the supported installer") {
-                return "This package needs additional administrator steps. Use Homebrew in Terminal to finish."
+                return "This package needs additional administrator steps. Review the package options to continue."
             }
             return nil
         }
     }
 
+    private let vendorEvidence: (BrewCaskWorkflow) async -> Set<String>
     private let locate: () -> URL?
     private let scanAdvisories: (URL) async throws -> BrewAdvisoryReport
     private let run: (BrewCommand, URL) async throws -> String
@@ -116,9 +118,16 @@ final class HomebrewModel {
     private(set) var activity: Action?
     private(set) var updates: BrewUpdates?
     private(set) var authorizingPackage: BrewPackageID?
+    private var preparingRemoval: BrewPackageID?
     var activityLabel: String? {
-        authorizingPackage.map { "Installing \($0.name) with macOS…" } ?? activity?.label
+        if let preparingRemoval { return "Checking removal options for \(preparingRemoval.displayName)…" }
+        return authorizingPackage.map { activity == .uninstall($0) ? "Removing \($0.displayName) with macOS…" : "Installing \($0.displayName) with macOS…" } ?? activity?.label
     }
+    private(set) var guided: [BrewGuidedAction] = []
+    private var batchBaseline: (BrewUpdates, BrewVersionInventory?)?
+    private var vendorInFlight: BrewPackageID?
+    private var vendorChecks: [BrewPackageID: (BrewGuidedAction.Operation, BrewCaskWorkflow, Set<String>)] = [:]
+    private(set) var vendorMessages: [BrewPackageID: String] = [:]
     private(set) var updateReceipt: BrewUpdateReceipt?
     private(set) var didUpgrade = false
     private(set) var checked: Date?
@@ -149,8 +158,10 @@ final class HomebrewModel {
     private var serviceRead = UUID()
 
     init(scanAdvisories: @escaping (URL) async throws -> BrewAdvisoryReport = Homebrew.checkAdvisories,
+         vendorEvidence: @escaping (BrewCaskWorkflow) async -> Set<String> = BrewVendorStatus.evidence,
          locate: @escaping () -> URL? = Homebrew.executable,
          run: @escaping (BrewCommand, URL) async throws -> String = Homebrew.run) {
+        self.vendorEvidence = vendorEvidence
         self.locate = locate
         self.scanAdvisories = scanAdvisories
         self.run = run
@@ -165,6 +176,7 @@ final class HomebrewModel {
         let location = locate()
         let changed = executable != location
         if changed {
+            guided = []; batchBaseline = nil; vendorChecks = [:]; vendorMessages = [:]
             updateReceipt = nil
             storage = nil
             cleanupEstimate = nil
@@ -327,6 +339,8 @@ final class HomebrewModel {
                 maintenanceNotice = remaining.isEmpty ? "Brewfile restore finished." :
                     "Homebrew finished, but these items are still missing: " + remaining.map(\.name).joined(separator: ", ")
             }
+        } catch is GuidedDecision {
+            return
         } catch is CancellationError {
             let message = action == .restore ? "Restore stopped when approval was cancelled. Import the Brewfile again to review the remaining items." : "Administrator approval was cancelled."
             if action.area == .packages { packageNotice = message } else { maintenanceNotice = message }
@@ -337,73 +351,334 @@ final class HomebrewModel {
         }
     }
 
-    private func approvedInstaller(for package: BrewPackageID, at location: URL) async throws -> BrewInstallerPackage? {
-        guard package.kind == .cask else { return nil }
-        return try await BrewInstallerPackage(metadata: run(.info(package), location), for: package)
+    private struct GuidedDecision: Error {}
+
+    private func deferAction(_ package: BrewPackageID, _ operation: BrewGuidedAction.Operation,
+                             _ choice: BrewGuidedAction.Choice, _ detail: String, batch: Bool) throws -> Never {
+        guided.removeAll { $0.package == package && $0.operation == operation }
+        guided.append(.init(package: package, operation: operation, choice: choice, detail: detail, batch: batch))
+        throw GuidedDecision()
     }
 
-    private func installWithMacOS(_ installer: BrewInstallerPackage, upgrading: Bool, at location: URL) async throws {
-        authorizingPackage = installer.id
-        defer { authorizingPackage = nil }
-        _ = try await run(.authorizedInstaller(installer, upgrading: upgrading), location)
-    }
-
-    private func changeWithApproval(_ command: BrewCommand, package: BrewPackageID, at location: URL) async throws {
-        do { _ = try await run(command, location) }
-        catch {
-            guard package.kind == .cask, BrewInstallerPackage.requiresApproval(error) else { throw error }
-            guard let installer = try await approvedInstaller(for: package, at: location) else {
-                let message = "This cask requires administrator steps beyond the supported macOS installer.\n" + error.localizedDescription
-                throw NSError(domain: "Homebrew", code: 1, userInfo: [NSLocalizedDescriptionKey: message])
+    private func changeWithApproval(_ command: BrewCommand, package: BrewPackageID, at location: URL,
+                                    batch: Bool = false, confirmedVersion: String? = nil) async throws {
+        guard package.kind == .cask else { _ = try await run(command, location); return }
+        let op: BrewGuidedAction.Operation = command == .uninstall(package) ? .uninstall :
+            command == .upgradePackage(package) ? .update : .install
+        let metadata = try await run(.info(package), location)
+        let info = BrewCaskWorkflow(metadata: metadata, for: package)
+        let installer = BrewInstallerPackage(metadata: metadata, for: package)
+        var installedPlan: BrewInstalledCaskPlan?
+        if op != .install {
+            let json = try await run(.installedPlan(package), location)
+            let old = try JSONDecoder().decode(BrewInstalledCaskPlan.self, from: Data(json.utf8))
+            installedPlan = old
+            if op == .uninstall, old.uninstaller != nil && old.receiptIDs.isEmpty {
+                try offerVendor(package, op, info, old: old, batch: batch)
             }
-            try await installWithMacOS(installer, upgrading: command == .upgradePackage(package), at: location)
+            if old.needsRemoval && confirmedVersion != old.version {
+                if !old.receiptIDs.isEmpty, installer != nil || op == .uninstall,
+                   let text = try? await run(.reviewReceipts(package, old.version), location),
+                   let review = try? JSONDecoder().decode(BrewReceiptSelection.self, from: Data(text.utf8)),
+                   !review.bundles.isEmpty {
+                    let names = review.bundles.formatted(.list(type: .and))
+                    if op == .uninstall {
+                        try deferAction(package, op, .remove(old.version, review), "Remove " + names + " and its installer receipts from this Mac.", batch: batch)
+                    } else if let installer {
+                        try deferAction(package, op, .replace(installer, old.version, review), "Updating requires removing version " + old.version + " (" + names + ") first. macOS will ask for approval.", batch: batch)
+                    }
+                }
+                if installer != nil && (op == .update || !old.receiptIDs.isEmpty) {
+                    try offerVendor(package, op, info, old: old, batch: batch)
+                }
+                if op == .update {
+                    try deferAction(package, op, .confirmUpdate(old.version), "Homebrew must remove version " + old.version + " before installing the update.", batch: batch)
+                }
+            }
         }
+        do {
+            _ = try await run(command, location)
+        } catch {
+            let message = error.localizedDescription.lowercased()
+            let appdirDenied = message.contains("/applications") &&
+                ["permission", "not writable", "operation not permitted", "sudo"].contains(where: message.contains)
+            if op == .install, info?.userApp == true, appdirDenied ||
+                (BrewInstallerPackage.requiresApproval(error) && !FileManager.default.isWritableFile(atPath: "/Applications")) {
+                try deferAction(package, op, .userInstall, "Homebrew couldn’t write to Applications. Install this app just for your account.", batch: batch)
+            }
+            guard BrewInstallerPackage.requiresApproval(error) || message.contains("sudo:") else { throw error }
+            if let installer, op != .uninstall, confirmedVersion == nil {
+                if batch { try deferAction(package, op, .approve(installer), "macOS approval is required for this installer.", batch: true) }
+                authorizingPackage = package
+                defer { authorizingPackage = nil }
+                _ = try await run(.authorizedInstaller(installer, upgrading: op == .update), location)
+                return
+            }
+            try offerVendor(package, op, info, old: installedPlan, batch: batch)
+        }
+        if op != .uninstall, info?.manual == true { try offerVendor(package, op, info, old: nil, batch: batch) }
+    }
+
+    private func offerVendor(_ package: BrewPackageID, _ op: BrewGuidedAction.Operation, _ info: BrewCaskWorkflow?,
+                             old: BrewInstalledCaskPlan?, batch: Bool) throws -> Never {
+        if let info, let path = op == .uninstall ? old?.uninstaller ?? info.graphicalUninstaller : info.manualInstaller {
+            try deferAction(package, op, .vendor(op == .uninstall ? old?.version ?? info.version : info.version, path),
+                            "Continue in the developer’s graphical " + (op == .uninstall ? "uninstaller." : "installer."), batch: batch)
+        }
+        try deferAction(package, op, .developer(info?.homepage), "This package requires the developer’s installation or removal instructions.", batch: batch)
     }
 
     private func upgradeAll(at location: URL) async throws {
         let planned = try await readUpdates(at: location)
         updates = planned
         guard planned.availableCount > 0 else { return }
+        guided.removeAll { $0.batch }
         updateReceipt = nil
         didUpgrade = false
         cleanupResult = nil
         catalogNeedsReload = true
-        let before = try? await BrewVersionInventory(output: run(.versionInventory, location))
-        var commandError: Error?
-        do { _ = try await run(.upgrade, location) }
-        catch {
-            commandError = error
-            // Only retry named, still-outdated casks from this batch. Each eligible
-            // installer gets its own macOS prompt; never elevate the bulk command.
-            if BrewInstallerPackage.requiresApproval(error), let outstanding = try? await readUpdates(at: location) {
-                let plannedCasks = Set(planned.casks.filter { $0.pinned != true }.map(\.name))
-                let reported = BrewInstallerPackage.reportedInstallerTokens(in: error)
-                var retried = false
-                do {
-                    for cask in outstanding.casks where cask.pinned != true && plannedCasks.contains(cask.name) {
-                        guard let id = BrewPackageID(name: cask.name, kind: .cask), reported.contains(id.displayName),
-                              let installer = try await approvedInstaller(for: id, at: location) else { continue }
-                        try await installWithMacOS(installer, upgrading: true, at: location)
-                        retried = true
-                    }
-                    if retried, try await readUpdates(at: location).availableCount == 0 { commandError = nil }
-                } catch { commandError = error }
+        batchBaseline = (planned, try? await BrewVersionInventory(output: run(.versionInventory, location)))
+        for (kind, packages) in [(BrewPackageKind.formula, planned.formulae), (.cask, planned.casks)] {
+            for item in packages where item.pinned != true {
+                guard let id = BrewPackageID(name: item.name, kind: kind) else { continue }
+                do { try await changeWithApproval(.upgradePackage(id), package: id, at: location, batch: true) }
+                catch is GuidedDecision { continue }
+                catch {
+                    guided.append(.init(package: id, operation: .update, choice: .retry,
+                                        detail: "Homebrew couldn’t finish this update. " + String(error.localizedDescription.prefix(while: { !$0.isNewline }).prefix(240)), batch: true))
+                }
             }
         }
+        try await refreshBatch(at: location)
+    }
+
+    private func refreshBatch(at location: URL) async throws {
+        guard let (planned, before) = batchBaseline else { return }
         let after = try? await BrewVersionInventory(output: run(.versionInventory, location))
-        var readError: Error?
-        do { updates = try await readUpdates(at: location) }
-        catch { updates = nil; readError = error }
+        var failure: Error?
+        do { updates = try await readUpdates(at: location) } catch { updates = nil; failure = error }
+        if updates != nil { guided.removeAll { $0.batch && !canUpgrade($0.package) && vendorChecks[$0.package] == nil && !isVendorChoice($0.choice) } }
+        let incomplete = updates?.availableCount != 0 || guided.contains(where: \.batch)
         updateReceipt = BrewUpdateReceipt(planned: planned, before: before, after: after,
-                                          remaining: updates, interrupted: commandError != nil)
-        if let commandError { throw commandError }
-        if let readError { activity = .load; throw readError }
-        didUpgrade = updates?.availableCount == 0
+                                          remaining: updates, interrupted: incomplete)
+        didUpgrade = !incomplete
+        if let failure { throw failure }
+    }
+
+    private func isVendorChoice(_ choice: BrewGuidedAction.Choice) -> Bool {
+        if case .vendor = choice { return true }
+        return false
     }
 
     func commandProviders(for query: BrewCommandQuery) async throws -> [BrewPackageID] {
         guard let executable, let catalog else { return [] }
         return try await catalog.commandProviders(in: run(.providers(query), executable))
+    }
+
+    /// The receipt review replaces the generic uninstall confirmation when available.
+    func prepareRemoval(_ p: BrewPackageID) async -> Bool {
+        guard p.kind == .cask, activity == nil, let location = executable, locate() == location,
+              catalog?.installed.contains(p) == true else { return false }
+        activity = .uninstall(p)
+        preparingRemoval = p
+        defer { activity = nil; preparingRemoval = nil }
+        guard let text = try? await run(.installedPlan(p), location),
+              let old = try? JSONDecoder().decode(BrewInstalledCaskPlan.self, from: Data(text.utf8)),
+              !old.receiptIDs.isEmpty, let data = try? await run(.reviewReceipts(p, old.version), location),
+              let review = try? JSONDecoder().decode(BrewReceiptSelection.self, from: Data(data.utf8)),
+              !review.bundles.isEmpty else { return false }
+        guided.removeAll { $0.package == p && $0.operation == .uninstall }
+        guided.append(.init(package: p, operation: .uninstall, choice: .remove(old.version, review),
+                            detail: "Remove " + review.bundles.formatted(.list(type: .and)) + " and its installer receipts from this Mac.", batch: false))
+        return true
+    }
+
+    func skip(_ step: BrewGuidedAction) {
+        guard activity == nil else { return }
+        guided.removeAll { $0.id == step.id }
+    }
+
+    func offerStagedInstaller(_ package: BrewPackageID) async {
+        guard activity == nil, let location = executable, locate() == location else { return }
+        activity = .packages
+        defer { activity = nil }
+        guard let json = try? await run(.info(package), location),
+              let info = BrewCaskWorkflow(metadata: json, for: package), info.manual,
+              let path = info.manualInstaller, !guided.contains(where: { $0.package == package }) else { return }
+        guard let text = try? await run(.installedPlan(package), location),
+              let staged = try? JSONDecoder().decode(BrewInstalledCaskPlan.self, from: Data(text.utf8)),
+              staged.version == info.version else {
+            packageNotice = "Check for updates before reopening this installer."
+            return
+        }
+        guided.append(.init(package: package, operation: .install, choice: .vendor(info.version, path),
+                            detail: "Continue in the developer’s graphical installer.", batch: false))
+    }
+
+    func continueWith(_ step: BrewGuidedAction) async {
+        guard activity == nil, let location = executable, location == locate(),
+              guided.contains(where: { $0.id == step.id }) else { return }
+        let p = step.package
+        let action: Action = switch step.operation {
+        case .install: .install(p)
+        case .update: .upgradePackage(p)
+        case .uninstall: .uninstall(p)
+        }
+        activity = action
+        defer { activity = nil; authorizingPackage = nil }
+        packageFailure = nil
+        maintenanceFailure = nil
+        if action.area == .packages { packageNotice = nil } else { maintenanceNotice = nil }
+        noticeArea = action.area
+        var completed = false
+        var message: String?
+        do {
+            let inventory = try await readInventory(at: location)
+            let installed = p.isInstalled(in: inventory)
+            let vendor = isVendorChoice(step.choice)
+            if step.operation == .update && !vendor {
+                updates = try await readUpdates(at: location)
+                guard canUpgrade(p) else { throw ObsoleteDecision() }
+            }
+            switch step.choice {
+            case .userInstall:
+                guard !installed else { throw ObsoleteDecision() }
+                let json = try await run(.info(p), location)
+                guard BrewCaskWorkflow(metadata: json, for: p)?.userApp == true else { throw ObsoleteDecision() }
+                _ = try await run(.installForMe(p), location)
+            case .approve(let plan):
+                authorizingPackage = p
+                _ = try await run(.authorizedInstaller(plan, upgrading: true), location)
+            case .confirmUpdate(let version):
+                try await changeWithApproval(.upgradePackage(p), package: p, at: location,
+                                             batch: step.batch, confirmedVersion: version)
+            case .replace(let plan, let version, let review):
+                authorizingPackage = p
+                _ = try await run(.replaceInstaller(plan, previous: version, stamp: review.stamp), location)
+            case .remove(let version, let review):
+                guard installed else { throw ObsoleteDecision() }
+                _ = try await run(.previewUninstall(p), location)
+                authorizingPackage = p
+                _ = try await run(.removeReceipts(p, version, review.stamp), location)
+                do { _ = try await run(.uninstall(p), location) }
+                catch {
+                    try deferAction(p, .uninstall, .finishUninstall, "The installer payload was removed. Ask Homebrew to finish its remaining uninstall steps.", batch: false)
+                }
+            case .finishUninstall:
+                guard installed else { throw ObsoleteDecision() }
+                _ = try await run(.uninstall(p), location)
+                vendorMessages[p] = nil
+            case .vendor(let version, let path):
+                let json = try await run(.info(p), location)
+                guard let info = BrewCaskWorkflow(metadata: json, for: p) else { throw ObsoleteDecision() }
+                let before = await vendorEvidence(info)
+                vendorChecks[p] = (step.operation, info, before)
+                vendorInFlight = p
+                defer { vendorInFlight = nil }
+                do {
+                    _ = try await run(.vendor(p, version: version, path: path, uninstall: step.operation == .uninstall), location)
+                } catch {
+                    vendorChecks[p] = nil
+                    guard let site = info.homepage else { throw error }
+                    try deferAction(p, step.operation, .developer(site),
+                                    "The verified vendor installer could not be opened. Visit the developer for support or a current signed installer.",
+                                    batch: step.batch)
+                }
+                try await checkVendor(p, at: location)
+                message = vendorMessages[p]
+            case .developer(let url):
+                let json = try await run(.info(p), location)
+                guard let info = BrewCaskWorkflow(metadata: json, for: p), info.homepage == url else { throw ObsoleteDecision() }
+                vendorChecks[p] = (step.operation, info, await vendorEvidence(info))
+                if let url {
+                    guard NSWorkspace.shared.open(url) else { throw CocoaError(.fileReadUnknown) }
+                    message = "Check the installation when you return from the developer’s website."
+                    vendorMessages[p] = message
+                } else { try await checkVendor(p, at: location); message = vendorMessages[p] }
+            case .retry:
+                try await changeWithApproval(.upgradePackage(p), package: p, at: location, batch: true)
+            }
+            completed = true
+        } catch is ObsoleteDecision {
+            completed = true
+            message = "The package changed. Review its current status before continuing."
+        } catch is GuidedDecision {
+            // The newly prepared decision replaces this one.
+        } catch is CancellationError {
+            message = "Administrator approval was cancelled."
+        } catch {
+            let issue = Failure(action: action, detail: error.localizedDescription)
+            if action.area == .packages { packageFailure = issue } else { maintenanceFailure = issue }
+            if step.batch, let i = guided.firstIndex(where: { $0.id == step.id }) {
+                guided[i] = .init(package: p, operation: step.operation, choice: .retry, detail: issue.detail, batch: true)
+            }
+        }
+        if completed { guided.removeAll { $0.id == step.id } }
+        catalogNeedsReload = true
+        do {
+            try await reloadCatalog(at: location)
+            if step.batch { try await refreshBatch(at: location) }
+            else { updates = try await readUpdates(at: location) }
+            if completed && message == nil {
+                let installed = catalog.map { p.isInstalled(in: $0.installed) } ?? false
+                switch step.operation {
+                case .install: message = installed ? "\(p.displayName) is installed." : "Homebrew could not confirm installation."
+                case .uninstall: message = installed ? "Homebrew still lists \(p.displayName) as installed." : "\(p.displayName) was uninstalled."
+                case .update: message = canUpgrade(p) ? "\(p.displayName) still needs an update." : "\(p.displayName) is up to date."
+                }
+            }
+        } catch {
+            let issue = Failure(action: .load, detail: error.localizedDescription)
+            if action.area == .packages { packageFailure = packageFailure ?? issue } else { maintenanceFailure = maintenanceFailure ?? issue }
+        }
+        if let message, message != vendorMessages[p] {
+            if action.area == .packages { packageNotice = message } else { maintenanceNotice = message }
+        }
+    }
+
+    private struct ObsoleteDecision: Error {}
+
+    func needsVendorCheck(_ id: BrewPackageID) -> Bool { vendorChecks[id] != nil }
+
+    var hasVendorChecks: Bool { !vendorChecks.isEmpty }
+
+    func recheckVendorOperations() async {
+        guard let location = executable, locate() == location else { return }
+        if activity != nil {
+            if let p = vendorInFlight { try? await checkVendor(p, at: location) }
+            return
+        }
+        activity = .packages
+        defer { activity = nil }
+        for p in Array(vendorChecks.keys) {
+            do { try await checkVendor(p, at: location) }
+            catch { vendorMessages[p] = "Couldn’t verify \(p.displayName). Check again." }
+        }
+        catalogNeedsReload = true
+        try? await reloadCatalog(at: location)
+        updates = try? await readUpdates(at: location)
+    }
+
+    private func checkVendor(_ p: BrewPackageID, at location: URL) async throws {
+        guard let (op, info, before) = vendorChecks[p] else { return }
+        let managed = try await p.isInstalled(in: readInventory(at: location))
+        let after = await vendorEvidence(info)
+        let verified = op == .uninstall ? !before.isEmpty && after.isEmpty :
+            !after.isEmpty && (op == .install || after != before)
+        if verified {
+            if op == .uninstall {
+                vendorMessages[p] = "Vendor removal verified."
+                if managed {
+                    guided.removeAll { $0.package == p && $0.operation == .uninstall }
+                    guided.append(.init(package: p, operation: .uninstall, choice: .finishUninstall,
+                                        detail: "Homebrew still lists this cask. Finish its remaining uninstall steps.", batch: false))
+                }
+            } else { vendorMessages[p] = managed ? "Vendor installation verified." : "Installed outside Homebrew." }
+            vendorChecks[p] = nil
+        } else {
+            vendorMessages[p] = managed ? "Homebrew has a package record. The vendor change is still unverified." :
+                "The vendor change is still unverified."
+        }
     }
 
     private func keepDependency(_ package: BrewPackageID, at location: URL) async throws {
@@ -446,7 +721,7 @@ final class HomebrewModel {
         if needsChange {
             do {
                 if installing { try await changeWithApproval(.install(package), package: package, at: location) }
-                else { _ = try await run(.uninstall(package), location) }
+                else { try await changeWithApproval(.uninstall(package), package: package, at: location) }
             }
             catch { commandError = error }
         }
@@ -573,7 +848,8 @@ extension HomebrewModel {
                         try await changeWithApproval(.install(package), package: package, at: location)
                     }
                 }
-            } catch is CancellationError { throw CancellationError() }
+            } catch is GuidedDecision { continue }
+            catch is CancellationError { throw CancellationError() }
             catch {
                 throw NSError(domain: "Homebrew", code: 1, userInfo: [NSLocalizedDescriptionKey: "\(entry.name)\n\(error.localizedDescription)"])
             }

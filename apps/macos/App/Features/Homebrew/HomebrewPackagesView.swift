@@ -13,6 +13,7 @@ struct HomebrewPackagesView: View {
     @FocusState private var searchFocused: Bool
     @State private var visibleCount = 50
     @State private var removing: BrewPackageID?
+    @State private var decisionOnly: BrewPackageID?
     @State private var inspecting: BrewPackageID?
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
@@ -48,6 +49,7 @@ struct HomebrewPackagesView: View {
                 packageTypeFilter
             }
             if let activity = model.activity { OperationFeedback(activity: model.activityLabel ?? activity.label) }
+            BrewVendorFeedback(model: model)
             if let notice = model.packageNotice {
                 Label(notice, systemImage: "info.circle").font(.callout)
             }
@@ -110,10 +112,22 @@ struct HomebrewPackagesView: View {
         .onChange(of: kind) { visibleCount = 50 }
         .onAppear { if model.activity == nil { perform(.packages) } }
         .onChange(of: model.activity) { loadIfNeeded() }
-        .sheet(item: $inspecting) { package in
-            let installed = model.catalog.map { package.isInstalled(in: $0.installed) } ?? false
-            BrewPackageDetailsView(model: model, package: package, offersInstall: true) { inspecting = nil }
-                .frame(width: 460, height: package.kind == .formula && installed ? 350 : 270)
+        .onChange(of: model.guided.map(\.id)) { old, _ in
+            if let displayed = decisionOnly, !model.guided.contains(where: { !$0.batch && $0.package == displayed }) {
+                inspecting = nil
+            } else if inspecting == nil, let fresh = model.guided.first(where: { !$0.batch && $0.operation != .update && !old.contains($0.id) }) {
+                decisionOnly = fresh.package
+                inspecting = fresh.package
+            }
+        }
+        .sheet(item: $inspecting, onDismiss: { decisionOnly = nil }) { package in
+            if let step = model.guided.first(where: { !$0.batch && $0.package == package }) {
+                BrewGuidedActionView(model: model, step: step) { inspecting = nil }
+            } else {
+                let installed = model.catalog.map { package.isInstalled(in: $0.installed) } ?? false
+                BrewPackageDetailsView(model: model, package: package, offersInstall: true) { inspecting = nil }
+                    .frame(width: 460, height: package.kind == .formula && installed ? 350 : 270)
+            }
         }
         .alert("Uninstall \(removing?.name ?? "")?", isPresented: Binding(
             get: { removing != nil }, set: { if !$0 { removing = nil } }
@@ -232,8 +246,12 @@ struct HomebrewPackagesView: View {
             .help("Show details for " + package.name)
             .accessibilityLabel("Details for \(package.name), \(typeLabel)")
             .accessibilityValue(command.map { "Provides " + $0 } ?? "")
-            if installed {
-                Button { removing = package } label: {
+            if model.guided.contains(where: { !$0.batch && $0.package == package }) {
+                Button("Review…") { decisionOnly = package; inspecting = package }
+                    .buttonStyle(.bordered).buttonBorderShape(.capsule)
+                    .accessibilityLabel("Review action for \(package.name)")
+            } else if installed {
+                Button { Task { if !(await model.prepareRemoval(package)) { removing = package } } } label: {
                     Image(systemName: "trash").frame(width: 28, height: 28).contentShape(.rect)
                 }
                 .buttonStyle(.borderless)

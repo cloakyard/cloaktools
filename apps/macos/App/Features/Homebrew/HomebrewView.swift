@@ -13,6 +13,8 @@ final class HomebrewBrowserState {
 struct HomebrewView: View {
     @Bindable var model: HomebrewModel
     @Bindable var browser: HomebrewBrowserState
+    @State private var reviewingPackage: BrewPackageID?
+    @State private var reviewingRemaining = false
     @State private var viewingReceipt: BrewUpdateReceipt?
     @State private var report: BrewReportKind?
     @Environment(\.scenePhase) private var scenePhase
@@ -55,26 +57,39 @@ struct HomebrewView: View {
         }
         .onAppear { Task { await model.open() } }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await model.open() } }
+            if phase == .active { Task { await model.open(); if model.hasVendorChecks { await model.recheckVendorOperations() } } }
         }
     }
 
     private var installed: some View {
-        Form {
+        let pending = Set(model.guided.filter(\.batch).map(\.package))
+        let remainingOnly = !pending.isEmpty && model.updates.map { updates in
+            [(BrewPackageKind.formula, updates.formulae), (.cask, updates.casks)].allSatisfy { kind, items in
+                items.filter { $0.pinned != true }.allSatisfy { item in
+                    BrewPackageID(name: item.name, kind: kind).map(pending.contains) == true
+                }
+            }
+        } == true
+        return Form {
             if let failure = model.maintenanceFailure { Section { HomebrewFailureView(failure: failure) } }
             Section("Package updates") {
                 VStack(alignment: .leading, spacing: 8) {
                     if let updates = model.updates {
                         let count = updates.availableCount
-                        Label(count == 0 ? "No available updates" : count == 1 ? "1 update available" : "\(count) updates available",
+                        if remainingOnly {
+                            Label(pending.count == 1 ? "1 update to review" : "\(pending.count) updates to review", systemImage: "list.bullet.clipboard")
+                                .font(.headline)
+                        } else {
+                            Label(count == 0 ? "No available updates" : count == 1 ? "1 update available" : "\(count) updates available",
                               systemImage: count == 0 ? "checkmark.circle" : "arrow.down.circle")
-                            .font(.headline)
+                                .font(.headline)
+                        }
                         if model.didUpgrade && model.updateReceipt == nil {
                             Text("Package update finished.").font(.callout).foregroundStyle(.secondary)
                         } else if let checked = model.checked {
                             Text("Catalog checked \(checked.formatted(date: .abbreviated, time: .shortened)).")
                                 .font(.callout).foregroundStyle(.secondary)
-                        } else {
+                        } else if !remainingOnly {
                             Text("Based on your local Homebrew catalog. Check for Updates refreshes it.")
                                 .font(.callout).foregroundStyle(.secondary)
                         }
@@ -86,16 +101,34 @@ struct HomebrewView: View {
                         OperationFeedback(activity: model.activityLabel ?? activity.label)
                     } else {
                         HStack {
-                            if (model.updates?.availableCount ?? 0) > 0 {
+                            if remainingOnly {
+                                Button("Review Remaining…") { reviewingRemaining = true }.modifier(DialogActionStyle(prominent: true))
+                            } else if (model.updates?.availableCount ?? 0) > 0 {
                                 Button("Update All") { perform(.upgrade) }.modifier(DialogActionStyle(prominent: true))
                             }
                             Button("Check for Updates") { perform(.check) }
-                                .modifier(DialogActionStyle(prominent: (model.updates?.availableCount ?? 0) == 0))
+                                .modifier(DialogActionStyle(prominent: !remainingOnly && (model.updates?.availableCount ?? 0) == 0))
                         }
                         .disabled(model.activity != nil)
                     }
                 }
                 .padding(.vertical, 4)
+                ForEach(model.guided.filter { !$0.batch }) { step in
+                    LabeledContent(step.package.displayName) {
+                        Button("Review…") { reviewingPackage = step.package }
+                            .buttonStyle(.bordered).buttonBorderShape(.capsule)
+                    }
+                }
+                BrewVendorFeedback(model: model)
+                if !remainingOnly && !pending.isEmpty {
+                    let count = model.guided.filter(\.batch).count
+                    LabeledContent {
+                        Button("Review Remaining…") { reviewingRemaining = true }
+                            .buttonStyle(.bordered).buttonBorderShape(.capsule)
+                    } label: {
+                        Text(count == 1 ? "1 update needs attention" : "\(count) updates need attention")
+                    }
+                }
                 if let receipt = model.updateReceipt {
                     LabeledContent {
                         Button("View Receipt…") { viewingReceipt = receipt }
@@ -149,6 +182,24 @@ struct HomebrewView: View {
         }
         .formStyle(.grouped)
         .task(id: model.executable) { await model.refreshServices() }
+        .onChange(of: model.guided.map(\.id)) { old, _ in
+            if let current = reviewingPackage, !model.guided.contains(where: { !$0.batch && $0.package == current }) {
+                reviewingPackage = nil
+            } else if reviewingPackage == nil {
+                reviewingPackage = model.guided.first(where: { !$0.batch && !old.contains($0.id) })?.package
+            }
+        }
+        .sheet(item: $reviewingPackage) { p in
+            if let step = model.guided.first(where: { !$0.batch && $0.package == p }) {
+                BrewGuidedActionView(model: model, step: step) { reviewingPackage = nil }
+            }
+        }
+        .onChange(of: model.guided.contains(where: \.batch)) { _, hasRemaining in
+            if !hasRemaining { reviewingRemaining = false }
+        }
+        .sheet(isPresented: $reviewingRemaining) {
+            BrewRemainingUpdatesView(model: model) { reviewingRemaining = false }
+        }
         .sheet(item: $viewingReceipt) { receipt in
             BrewUpdateReceiptView(receipt: receipt) { viewingReceipt = nil }
         }
@@ -210,6 +261,8 @@ struct HomebrewView: View {
             LabeledContent {
                 if package.pinned == true {
                     Label("Pinned", systemImage: "pin").font(.callout).foregroundStyle(.secondary)
+                } else if model.guided.contains(where: { $0.batch && $0.package.name == package.name && $0.package.kind == kind }) {
+                    Text("Needs review").font(.callout).foregroundStyle(.secondary)
                 } else if let id = BrewPackageID(name: package.name, kind: kind) {
                     Button("Update") { perform(.upgradePackage(id)) }
                         .buttonStyle(.bordered).buttonBorderShape(.capsule)
