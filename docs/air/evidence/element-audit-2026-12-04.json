@@ -1,0 +1,94 @@
+{
+  "product": "CloakTools",
+  "date": "2026-12-04",
+  "airVersion": "1.8.13",
+  "viewports": [
+    [
+      390,
+      844
+    ],
+    [
+      768,
+      1024
+    ],
+    [
+      1280,
+      720
+    ],
+    [
+      1440,
+      900
+    ]
+  ],
+  "appearances": [
+    "light",
+    "dark"
+  ],
+  "coverage": {
+    "publicRoutes": {
+      "/": {
+        "axeScans": 8,
+        "unresolvedAutomatedViolations": 0,
+        "keyboardStopsChecked": 176,
+        "obscuredFocusStops": 0
+      },
+      "/404.html": {
+        "axeScans": 8,
+        "unresolvedAutomatedViolations": 0,
+        "keyboardStopsChecked": 104,
+        "obscuredFocusStops": 0
+      },
+      "/install/": {
+        "axeScans": 8,
+        "unresolvedAutomatedViolations": 0,
+        "keyboardStopsChecked": 304,
+        "obscuredFocusStops": 0
+      },
+      "/license/": {
+        "axeScans": 8,
+        "unresolvedAutomatedViolations": 0,
+        "keyboardStopsChecked": 104,
+        "obscuredFocusStops": 0
+      },
+      "/privacy/": {
+        "axeScans": 8,
+        "unresolvedAutomatedViolations": 0,
+        "keyboardStopsChecked": 216,
+        "obscuredFocusStops": 0
+      },
+      "/source/": {
+        "axeScans": 8,
+        "unresolvedAutomatedViolations": 0,
+        "keyboardStopsChecked": 208,
+        "obscuredFocusStops": 0
+      },
+      "/support/": {
+        "axeScans": 8,
+        "unresolvedAutomatedViolations": 0,
+        "keyboardStopsChecked": 288,
+        "obscuredFocusStops": 0
+      }
+    },
+    "artwork": {
+      "Work tray": 8,
+      "Create": 8,
+      "Prepare": 8,
+      "Open link": 8
+    }
+  },
+  "observations": [
+    "The installation group exposes its section label. Each code sample has one keyboard focus stop named by its section heading."
+  ],
+  "artworkLifecycle": "Movement, settled frame, replay, reduced motion and fallbacks were exercised in Chromium and WebKit.",
+  "build": {
+    "app": "cloaktools",
+    "entrySHA256": "a2dbbc51b6b31bc7bfc51f618a450c0d0d50686cdd902b9864715ad4e8430ae1",
+    "socialImageSHA256": "6cd4f57b4b86a2ae308f747a4d0c094f817543b88396ed9c0d742d34e70eb998",
+    "policySHA256": "dc338d59b1fc1b0bb9502c51ed34b85530d9fe96df083d6a79383f9ba26099e4"
+  },
+  "limits": [
+    "Physical devices, spoken assistive technology and voice control",
+    "Production routing, native Mac app interiors and external downloads",
+    "Live model inference; consent was declined and Ask PDF responses used controlled fixtures"
+  ]
+}

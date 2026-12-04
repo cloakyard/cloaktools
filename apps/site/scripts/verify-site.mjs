@@ -52,6 +52,13 @@ for (const page of pages) {
     assert.match(article, /<section\b[^>]*><h2 tabindex="-1"/, `Air reading sections: ${page}`);
   }
 }
+for (const [, heading, body] of read('install/index.html').matchAll(/<section aria-labelledby="([^"]+)">([\s\S]*?)<\/section>/g)) {
+  for (const [sample] of body.matchAll(/<pre\b[^>]*>/g)) {
+    assert.match(sample, /role="group"/);
+    assert.ok(sample.includes(`aria-labelledby="${heading}"`), `Code example in ${heading}`);
+    assert.deepEqual(sample.match(/\btabindex="[^"]*"/g), ['tabindex="0"']);
+  }
+}
 assert.match(read('404.html'), /name="robots" content="noindex"/);
 assert.match(read('index.html'), /<source media="\(prefers-color-scheme: dark\)" srcset="\/images\/workbench-dark\.png"/);
 for (const name of ['cloaktools-mark.svg', 'cloaktools-mark-light.svg', 'cloaktools-mark-dark.svg', 'cloaktools-app-icon.svg']) {
