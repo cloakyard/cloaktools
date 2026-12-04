@@ -7,6 +7,7 @@ struct HomebrewPackagesView: View {
     @Binding var kind: BrewPackageKind?
     @State private var visibleCount = 50
     @State private var removing: BrewPackageID?
+    @State private var inspecting: BrewPackageID?
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -56,6 +57,9 @@ struct HomebrewPackagesView: View {
         .onChange(of: kind) { visibleCount = 50 }
         .onAppear { if model.activity == nil { perform(.packages) } }
         .onChange(of: model.activity) { loadIfNeeded() }
+        .sheet(item: $inspecting) { package in
+            BrewPackageDetailsView(model: model, package: package)
+        }
         .alert("Uninstall \(removing?.name ?? "")?", isPresented: Binding(
             get: { removing != nil }, set: { if !$0 { removing = nil } }
         ), presenting: removing) { package in
@@ -159,20 +163,27 @@ struct HomebrewPackagesView: View {
             .filter { !$0.isEmpty }.joined(separator: " · ")
         let tint = package.kind == .cask ? Color.accentColor : Color.secondary
         return HStack(spacing: 10) {
-            Image(systemName: package.kind == .cask ? "macwindow" : "shippingbox")
-                .font(.body.weight(.medium)).foregroundStyle(tint)
-                .frame(width: 30, height: 30)
-                .background(tint.opacity(0.1), in: .rect(cornerRadius: 7))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(package.displayName).fontWeight(.medium).textSelection(.enabled)
-                    .lineLimit(1).truncationMode(.middle)
-                if !detail.isEmpty {
-                    Text(detail).font(.caption).foregroundStyle(.secondary)
+            Button { inspecting = package } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: package.kind == .cask ? "macwindow" : "shippingbox")
+                        .font(.body.weight(.medium)).foregroundStyle(tint)
+                        .frame(width: 30, height: 30)
+                        .background(tint.opacity(0.1), in: .rect(cornerRadius: 7))
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(package.displayName).fontWeight(.medium)
+                            .lineLimit(1).truncationMode(.middle)
+                        if !detail.isEmpty {
+                            Text(detail).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    Spacer(minLength: 8)
                 }
+                .contentShape(.rect)
             }
-            .help(package.name)
-            Spacer(minLength: 8)
+            .buttonStyle(.plain)
+            .help("Show details for " + package.name)
+            .accessibilityLabel("Details for \(package.name), \(typeLabel)")
             if installed {
                 Button { removing = package } label: {
                     Image(systemName: "trash").frame(width: 28, height: 28).contentShape(.rect)

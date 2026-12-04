@@ -30,9 +30,24 @@ public enum BrewCommand: Equatable, Sendable {
 
     case available(BrewPackageKind), installed(BrewPackageKind)
     case install(BrewPackageID), uninstall(BrewPackageID)
+    case info(BrewPackageID), dependents(BrewPackageID), upgradePackage(BrewPackageID)
+    case previewDependencies, removeDependencies([BrewPackageID])
+    case services, service(BrewServiceAction, BrewPackageID)
+    case taps, exportTaps, requestedFormulae, addTap(BrewTap)
 
     var arguments: [String] {
         switch self {
+        case .info(let p): ["info", "--json=v2", p.kind.flag, "--", p.name]
+        case .dependents(let p): ["uses", "--installed", "--", p.name]
+        case .upgradePackage(let p): ["upgrade", p.kind.flag, "--", p.name]
+        case .previewDependencies: ["autoremove", "--dry-run"]
+        case .removeDependencies(let packages): ["uninstall", "--formula", "--"] + packages.map(\.name)
+        case .services: ["services", "list", "--json"]
+        case .service(let action, let p): ["services", action.rawValue, p.name]
+        case .taps: ["tap"]
+        case .exportTaps: ["bundle", "dump", "--taps", "--no-describe", "--file=-"]
+        case .requestedFormulae: ["list", "--formula", "--installed-on-request", "--full-name", "-1"]
+        case .addTap(let tap): ["tap", "--", tap.name] + [tap.remote].compactMap { $0 }
         case .available(let kind): [kind == .formula ? "formulae" : "casks"]
         case .installed(let kind): ["list", kind.flag, "--full-name", "-1"]
         case .install(let package): ["install", package.kind.flag, "--", package.name]
@@ -47,7 +62,8 @@ public enum BrewCommand: Equatable, Sendable {
 
     var outputLimit: Int {
         switch self {
-        case .outdated, .available, .installed: 4_194_304
+        case .outdated, .available, .installed, .info, .dependents, .previewDependencies, .services,
+             .taps, .exportTaps, .requestedFormulae: 4_194_304
         default: 32_768
         }
     }

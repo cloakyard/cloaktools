@@ -27,6 +27,8 @@ public struct BrewPackageID: Hashable, Identifiable, Sendable {
     // An unqualified install can be recorded using its tap-qualified name.
     public func isInstalled(in inventory: Set<Self>) -> Bool {
         if inventory.contains(self) { return true }
+        let officialTap = kind == .formula ? "homebrew/core/" : "homebrew/cask/"
+        if name.hasPrefix(officialTap), let shortAlias { return inventory.contains(shortAlias) }
         guard !name.contains("/") else { return false }
         return inventory.contains { $0.kind == kind && $0.name.hasSuffix("/" + name) }
     }

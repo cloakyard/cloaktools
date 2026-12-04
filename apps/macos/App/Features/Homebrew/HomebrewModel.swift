@@ -23,9 +23,30 @@ final class HomebrewModel {
     enum Action: Equatable {
         case load, check, upgrade, preview, clean, packages
         case install(BrewPackageID), uninstall(BrewPackageID)
+        case upgradePackage(BrewPackageID), previewDependencies, removeDependencies
+        case service(BrewServiceAction, BrewPackageID)
+        case importBrewfile(URL), exportBrewfile(URL), restore
+
+        enum Area { case updates, cleanup, brewfile, services, packages }
+        var area: Area {
+            switch self {
+            case .load, .check, .upgrade, .upgradePackage: .updates
+            case .preview, .clean, .previewDependencies, .removeDependencies: .cleanup
+            case .importBrewfile, .exportBrewfile, .restore: .brewfile
+            case .service: .services
+            case .packages, .install, .uninstall: .packages
+            }
+        }
 
         var label: String {
             switch self {
+            case .upgradePackage(let p): "Updating \(p.name)…"
+            case .previewDependencies: "Checking unused dependencies…"
+            case .removeDependencies: "Removing reviewed dependencies…"
+            case .service(_, let p): "Updating the \(p.name) service…"
+            case .importBrewfile: "Comparing Brewfile with this Mac…"
+            case .exportBrewfile: "Exporting Brewfile…"
+            case .restore: "Restoring missing items…"
             case .load: "Reading installed packages…"
             case .check: "Refreshing Homebrew and checking for updates…"
             case .upgrade: "Updating packages…"
@@ -39,6 +60,12 @@ final class HomebrewModel {
 
         var failure: String {
             switch self {
+            case .upgradePackage(let p): "Couldn’t update \(p.name)."
+            case .previewDependencies, .removeDependencies: "Couldn’t finish dependency cleanup."
+            case .service(_, let p): "Couldn’t change the \(p.name) service."
+            case .importBrewfile: "Couldn’t read this Brewfile."
+            case .exportBrewfile: "Couldn’t export the Brewfile."
+            case .restore: "Restore stopped. Import the Brewfile again to review what remains."
             case .load: "Couldn’t read the package list."
             case .check: "Couldn’t check for updates."
             case .upgrade: "Homebrew couldn’t finish updating. If a package needs administrator approval, run brew upgrade in Terminal."
@@ -65,6 +92,14 @@ final class HomebrewModel {
     private(set) var catalog: BrewCatalog?
     private(set) var packageNotice: String?
     var review: BrewCleanupReview?
+    var dependencyReview: BrewDependencyReview?
+    var restoreReview: BrewRestoreReview?
+    private(set) var maintenanceNotice: String?
+    private(set) var restoreProgress: String?
+    private(set) var noticeArea: Action.Area?
+    private(set) var services: [BrewService] = []
+    private(set) var serviceError: String?
+    private var serviceRead = UUID()
 
     init(locate: @escaping () -> URL? = Homebrew.executable,
          run: @escaping (BrewCommand, URL) async throws -> String = Homebrew.run) {
@@ -81,6 +116,13 @@ final class HomebrewModel {
         let location = locate()
         let changed = executable != location
         if changed {
+            services = []
+            serviceRead = UUID()
+            serviceError = nil
+            dependencyReview = nil
+            restoreReview = nil
+            review = nil
+            maintenanceNotice = nil
             catalog = nil
             packageNotice = nil
             didUpgrade = false
@@ -96,6 +138,13 @@ final class HomebrewModel {
         let action = changed ? .load : action
         if action == .clean && review == nil { return }
         if action == .upgrade && (updates?.availableCount ?? 0) == 0 { return }
+        if case .upgradePackage(let p) = action, !canUpgrade(p) { return }
+        let dependencies = dependencyReview?.packages
+        let missing = restoreReview?.missing
+        if action == .removeDependencies && dependencies?.isEmpty != false { return }
+        if action == .restore && missing?.isEmpty != false { return }
+        if case .service(_, let p) = action,
+           !services.contains(where: { $0.package == p && ($0.user == nil || $0.user == NSUserName()) }) { return }
         if case .install(let package) = action {
             guard let catalog, catalog.contains(package), !catalog.installed.contains(package) else { return }
         }
@@ -103,9 +152,13 @@ final class HomebrewModel {
             guard catalog?.installed.contains(package) == true else { return }
         }
         review = nil
+        dependencyReview = nil
+        restoreReview = nil
+        maintenanceNotice = nil
         packageNotice = nil
         activity = action
-        defer { activity = nil }
+        noticeArea = action.area
+        defer { activity = nil; restoreProgress = nil }
         do {
             switch action {
             case .load, .check:
@@ -116,11 +169,17 @@ final class HomebrewModel {
                 catalog = nil
                 updates = try await readUpdates(at: location)
                 if action == .check { checked = Date() }
-            case .upgrade:
+            case .upgrade, .upgradePackage:
+                var command = BrewCommand.upgrade
+                if case .upgradePackage(let p) = action {
+                    updates = try await readUpdates(at: location)
+                    guard canUpgrade(p) else { maintenanceNotice = "\(p.name) no longer needs an update."; return }
+                    command = .upgradePackage(p)
+                }
                 catalog = nil
                 didUpgrade = false
                 cleanupResult = nil
-                do { _ = try await run(.upgrade, location) }
+                do { _ = try await run(command, location) }
                 catch {
                     // Some packages can succeed before a later package fails.
                     updates = try? await readUpdates(at: location)
@@ -129,7 +188,11 @@ final class HomebrewModel {
                 updates = nil
                 activity = .load
                 updates = try await readUpdates(at: location)
-                didUpgrade = true
+                if case .upgradePackage(let p) = action, canUpgrade(p) {
+                    maintenanceNotice = "Homebrew still reports an update for \(p.name)."
+                } else {
+                    didUpgrade = true
+                }
             case .packages:
                 catalog = try await readCatalog(at: location)
             case .install(let package), .uninstall(let package):
@@ -144,6 +207,47 @@ final class HomebrewModel {
                 if let space = BrewCleanupReview.space(in: output, after: "This operation has freed approximately ") {
                     cleanupResult = "Freed approximately \(space)."
                 } else { cleanupResult = "Cleanup finished." }
+            case .previewDependencies:
+                showDependencyReview(try await unusedDependencies(at: location), changed: false)
+            case .removeDependencies:
+                let current = try await unusedDependencies(at: location)
+                guard current == dependencies else {
+                    showDependencyReview(current, changed: true)
+                    return
+                }
+                try await reconcileChanges(at: location) {
+                    _ = try await self.run(.removeDependencies(current), location)
+                }
+                let installed = try await readInventory(at: location)
+                let remaining = current.filter { $0.isInstalled(in: installed) }
+                maintenanceNotice = remaining.isEmpty ? "Removed \(current.count) unused \(current.count == 1 ? "dependency" : "dependencies")." :
+                    "Still installed after cleanup: " + remaining.map(\.name).joined(separator: ", ")
+            case .service(let operation, let p):
+                do { _ = try await run(.service(operation, p), location) }
+                catch { await refreshServices(); throw error }
+                await refreshServices()
+            case .exportBrewfile(let url):
+                let taps = try await run(.exportTaps, location)
+                let formulae = try await run(.requestedFormulae, location)
+                let casks = try await run(.installed(.cask), location)
+                let file = try Brewfile(tapDeclarations: taps, formulae: formulae, casks: casks)
+                try file.text.write(to: url, atomically: true, encoding: .utf8)
+                maintenanceNotice = "Exported \(url.lastPathComponent)."
+            case .importBrewfile(let url):
+                let file = try await Task.detached(priority: .userInitiated) { try Brewfile.read(url) }.value
+                let inventory = try await readInventory(at: location)
+                let taps = try await tapNames(at: location)
+                restoreReview = BrewRestoreReview(filename: url.lastPathComponent, entries: file.entries, packages: inventory, taps: taps)
+            case .restore:
+                guard let missing else { return }
+                try await reconcileChanges(at: location) {
+                    try await self.installMissing(missing, at: location)
+                }
+                let inventory = try await readInventory(at: location)
+                let taps = try await tapNames(at: location)
+                let remaining = missing.filter { !$0.isPresent(packages: inventory, taps: taps) }
+                maintenanceNotice = remaining.isEmpty ? "Brewfile restore finished." :
+                    "Homebrew finished, but these items are still missing: " + remaining.map(\.name).joined(separator: ", ")
             }
         } catch {
             if action == .packages { catalog = nil }
@@ -202,5 +306,106 @@ final class HomebrewModel {
 
     private func readUpdates(at location: URL) async throws -> BrewUpdates {
         try await BrewUpdates(output: run(.outdated, location))
+    }
+}
+
+
+struct BrewDependencyReview: Identifiable {
+    let id = UUID()
+    let packages: [BrewPackageID]
+    let changed: Bool
+}
+
+struct BrewRestoreReview: Identifiable {
+    let id = UUID()
+    let filename: String
+    let missing: [BrewfileEntry]
+    let present: [BrewfileEntry]
+
+    init(filename: String, entries: [BrewfileEntry], packages: Set<BrewPackageID>, taps: Set<String>) {
+        self.filename = filename
+        missing = entries.filter { !$0.isPresent(packages: packages, taps: taps) }
+        present = entries.filter { $0.isPresent(packages: packages, taps: taps) }
+    }
+}
+
+extension HomebrewModel {
+    private func canUpgrade(_ package: BrewPackageID) -> Bool {
+        let list = package.kind == .formula ? updates?.formulae : updates?.casks
+        return list?.contains { $0.name == package.name && $0.pinned != true } == true
+    }
+
+    func details(for package: BrewPackageID) async throws -> BrewPackageDetails {
+        guard let location = executable else { throw CocoaError(.fileNoSuchFile) }
+        return try await BrewPackageDetails(output: run(.info(package), location), for: package)
+    }
+
+    func dependents(of package: BrewPackageID) async throws -> [String] {
+        guard let location = executable else { throw CocoaError(.fileNoSuchFile) }
+        let output = try await run(.dependents(package), location)
+        return output.split(whereSeparator: \.isWhitespace).map(String.init).sorted()
+    }
+
+    func refreshServices() async {
+        guard let location = executable else { return }
+        let request = UUID()
+        serviceRead = request
+        do {
+            let list = try await BrewService.list(from: run(.services, location))
+            guard serviceRead == request else { return }
+            services = list
+            serviceError = nil
+        } catch {
+            guard serviceRead == request else { return }
+            services = []
+            serviceError = error.localizedDescription
+        }
+    }
+
+    private func unusedDependencies(at location: URL) async throws -> [BrewPackageID] {
+        try await BrewDependencies.unused(in: run(.previewDependencies, location))
+    }
+
+    private func showDependencyReview(_ packages: [BrewPackageID], changed: Bool) {
+        if packages.isEmpty { maintenanceNotice = "No unused dependencies." }
+        else { dependencyReview = BrewDependencyReview(packages: packages, changed: changed) }
+    }
+
+    private func tapNames(at location: URL) async throws -> Set<String> {
+        Set(try await run(.taps, location).split(whereSeparator: \.isNewline).map(String.init))
+    }
+
+    private func installMissing(_ entries: [BrewfileEntry], at location: URL) async throws {
+        for (index, entry) in entries.enumerated() {
+            restoreProgress = "\(entry.name) (\(index + 1) of \(entries.count))"
+            do {
+                switch entry {
+                case .tap(let tap):
+                    if !(try await tapNames(at: location)).contains(tap.name) {
+                        _ = try await run(.addTap(tap), location)
+                    }
+                case .package(let package):
+                    if !package.isInstalled(in: try await readInventory(at: location)) {
+                        _ = try await run(.install(package), location)
+                    }
+                }
+            } catch {
+                throw NSError(domain: "Homebrew", code: 1, userInfo: [NSLocalizedDescriptionKey: "\(entry.name)\n\(error.localizedDescription)"])
+            }
+        }
+    }
+
+    private func reconcileChanges(at location: URL, operation: () async throws -> Void) async throws {
+        catalog = nil
+        updates = nil
+        didUpgrade = false
+        do { try await operation() }
+        catch {
+            updates = try? await readUpdates(at: location)
+            await refreshServices()
+            throw error
+        }
+        updates = try await readUpdates(at: location)
+        await refreshServices()
     }
 }

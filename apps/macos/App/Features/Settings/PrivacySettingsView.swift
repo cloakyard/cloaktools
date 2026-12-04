@@ -77,7 +77,7 @@ struct PrivacySettingsView: View {
             }
             policySection("Updates") {
                 Text(UpdatePrivacyCopy.details)
-                Text("The Homebrew section uses your installed copy of Homebrew. It can contact configured package sources for metadata and downloads. Package lists and command output stay in memory in CloakTools.")
+                Text("Homebrew can contact configured sources for metadata and downloads. Brewfile export writes package names and tap sources to the file you choose. Import compares that file locally before you approve changes. Starting or restarting a service also configures it to launch at login. CloakTools keeps command output in memory.")
             }
             policySection("Diagnostics and Removal") {
                 Text("""

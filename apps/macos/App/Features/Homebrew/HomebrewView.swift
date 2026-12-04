@@ -52,6 +52,7 @@ struct HomebrewView: View {
 
     private var installed: some View {
         Form {
+            if model.errorTitle != nil { Section { HomebrewFailureView(model: model) } }
             Section("Package updates") {
                 VStack(alignment: .leading, spacing: 8) {
                     if let updates = model.updates {
@@ -69,7 +70,10 @@ struct HomebrewView: View {
                                 .font(.callout).foregroundStyle(.secondary)
                         }
                     }
-                    if let activity = model.activity, [.load, .check, .upgrade].contains(activity) {
+                    if model.noticeArea == .updates, let notice = model.maintenanceNotice {
+                        Text(notice).font(.callout)
+                    }
+                    if let activity = model.activity, activity.area == .updates {
                         OperationFeedback(activity: activity.label)
                     } else {
                         HStack {
@@ -87,31 +91,48 @@ struct HomebrewView: View {
                     if updates.formulae.count + updates.casks.count <= 4 {
                         packageRows(updates)
                     } else {
-                        DisclosureGroup("Package versions") { packageRows(updates) }
+                        DisclosureGroup("Review individual updates") { packageRows(updates) }
                     }
                 }
             }
-            Section("Cache & old versions") {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Free space used by stale downloads and old package versions.")
-                    if let result = model.cleanupResult {
-                        Label(result, systemImage: "checkmark.circle").font(.callout)
-                    }
-                    if let activity = model.activity, [.preview, .clean].contains(activity) {
-                        OperationFeedback(activity: activity.label)
-                    } else {
-                        Button("Preview Cleanup…") { perform(.preview) }
-                            .modifier(DialogActionStyle()).disabled(model.activity != nil)
-                    }
+            Section("Cleanup") {
+                LabeledContent {
+                    Button("Preview…") { perform(.preview) }
+                        .buttonStyle(.bordered).buttonBorderShape(.capsule)
+                        .disabled(model.activity != nil)
+                        .accessibilityLabel("Preview cache cleanup")
+                } label: {
+                    Text("Cache and old versions")
+                    Text("Stale downloads and outdated package files.")
                 }
-                .padding(.vertical, 4)
+                LabeledContent {
+                    Button("Review…") { perform(.previewDependencies) }
+                        .buttonStyle(.bordered).buttonBorderShape(.capsule)
+                        .disabled(model.activity != nil)
+                        .accessibilityLabel("Review unused dependencies")
+                } label: {
+                    Text("Unused dependencies")
+                    Text("Formulae Homebrew no longer needs.")
+                }
+                if let activity = model.activity, activity.area == .cleanup {
+                    OperationFeedback(activity: activity.label)
+                } else if model.noticeArea == .cleanup, let message = model.maintenanceNotice ?? model.cleanupResult {
+                    Label(message, systemImage: "info.circle").font(.callout)
+                }
             }
-            if let activity = model.activity, ![.load, .check, .upgrade, .preview, .clean].contains(activity) {
+            HomebrewMaintenanceSections(model: model)
+            if let activity = model.activity, activity.area == .packages {
                 Section { OperationFeedback(activity: activity.label) }
             }
-            if model.errorTitle != nil { Section { HomebrewFailureView(model: model) } }
         }
         .formStyle(.grouped)
+        .task(id: model.executable) { await model.refreshServices() }
+        .sheet(item: $model.dependencyReview) { review in
+            BrewDependencyReviewView(model: model, review: review)
+        }
+        .sheet(item: $model.restoreReview) { review in
+            BrewRestoreReviewView(model: model, review: review)
+        }
         .sheet(item: $model.review) { review in
             VStack(alignment: .leading, spacing: 14) {
                 Label("Review cleanup", systemImage: "trash").font(.title2.bold())
@@ -140,19 +161,25 @@ struct HomebrewView: View {
     }
 
     @ViewBuilder private func packageRows(_ updates: BrewUpdates) -> some View {
-        packages(updates.formulae, kind: "Formula")
-        packages(updates.casks, kind: "App or cask")
+        packages(updates.formulae, kind: .formula)
+        packages(updates.casks, kind: .cask)
     }
 
-    private func packages(_ packages: [BrewPackage], kind: String) -> some View {
+    private func packages(_ packages: [BrewPackage], kind: BrewPackageKind) -> some View {
         ForEach(packages, id: \.name) { package in
             LabeledContent {
-                Text("\(package.installedVersions.joined(separator: ", ")) → \(package.currentVersion)")
+                if package.pinned == true {
+                    Label("Pinned", systemImage: "pin").font(.callout).foregroundStyle(.secondary)
+                } else if let id = BrewPackageID(name: package.name, kind: kind) {
+                    Button("Update") { perform(.upgradePackage(id)) }
+                        .buttonStyle(.bordered).buttonBorderShape(.capsule)
+                        .disabled(model.activity != nil)
+                        .accessibilityLabel("Update \(package.name)")
+                }
             } label: {
                 Text(package.name)
-                Text(package.pinned == true ? "\(kind) · Pinned, skipped by Update All" : kind)
+                Text("\(kind == .formula ? "Formula" : "Cask") · \(package.installedVersions.joined(separator: ", ")) → \(package.currentVersion)")
             }
-            .accessibilityElement(children: .combine)
         }
     }
 
