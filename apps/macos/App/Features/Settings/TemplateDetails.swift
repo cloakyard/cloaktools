@@ -16,8 +16,8 @@ struct TemplateDetails: View {
         VStack(alignment: .leading, spacing: 16) {
             DialogHeading(title: "Template details", subtitle: ".\(template.fileExtension) · \(template.content.count.formatted()) bytes", symbol: "doc.on.doc")
             Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 12) {
-                GridRow { Text("Title"); TextField("Template title", text: $title).textFieldStyle(.roundedBorder).accessibilityLabel("Template title") }
-                GridRow { Text("Default name"); TextField("Name without extension", text: $filename).textFieldStyle(.roundedBorder).accessibilityLabel("Default filename without extension") }
+                GridRow { Text("Title"); TextField("Template title", text: $title).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).accessibilityLabel("Template title") }
+                GridRow { Text("Default name"); TextField("Name without extension", text: $filename).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).accessibilityLabel("Default filename without extension") }
             }
             Text("Content preview").font(.caption).foregroundStyle(.secondary)
             ScrollView([.horizontal, .vertical]) {

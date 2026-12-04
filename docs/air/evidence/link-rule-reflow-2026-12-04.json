@@ -1,0 +1,28 @@
+{
+  "date": "2026-12-04",
+  "surface": "Homepage, Inspect the sample rule",
+  "before": "At 320 CSS pixels with a 32px root font, Firefox split example.org across two lines.",
+  "change": "Allow the value to wrap below its label as a unit.",
+  "engines": [
+    "Chromium",
+    "WebKit",
+    "Firefox"
+  ],
+  "widths": [
+    320,
+    390,
+    768,
+    1280,
+    1440
+  ],
+  "appearances": [
+    "light",
+    "dark"
+  ],
+  "rootFontSizes": [
+    16,
+    32
+  ],
+  "combinations": 60,
+  "singleLineAndWithinViewport": 60
+}

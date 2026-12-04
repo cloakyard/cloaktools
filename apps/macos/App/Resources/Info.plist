@@ -101,6 +101,26 @@
 			<key>NSMenuItem</key>
 			<dict>
 				<key>default</key>
+				<string>Smart Rename with CloakTools</string>
+			</dict>
+			<key>NSMessage</key>
+			<string>smartRename</string>
+			<key>NSPortName</key>
+			<string>CloakTools</string>
+			<key>NSRequiredContext</key>
+			<dict>
+				<key>NSApplicationIdentifier</key>
+				<string>com.apple.finder</string>
+			</dict>
+			<key>NSSendFileTypes</key>
+			<array>
+				<string>public.data</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSMenuItem</key>
+			<dict>
+				<key>default</key>
 				<string>Optimize Media with CloakTools</string>
 			</dict>
 			<key>NSMessage</key>

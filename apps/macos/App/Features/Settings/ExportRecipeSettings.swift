@@ -81,7 +81,7 @@ private struct ExportRecipeSaveSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             DialogHeading(title: original == nil || saveCopy ? "Save export recipe" : "Update export recipe", subtitle: "The same settings. A fresh source each time.", symbol: "bookmark")
             VStack(alignment: .leading, spacing: 10) {
-                TextField("Recipe name", text: $draft.title).textFieldStyle(.roundedBorder).focused($nameFocused)
+                TextField("Recipe name", text: $draft.title).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).focused($nameFocused)
                 Label(draft.options.toolName, systemImage: draft.options.symbol).font(.callout.weight(.medium))
                 Text(draft.options.summary).font(.callout)
                 Text(draft.options.detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

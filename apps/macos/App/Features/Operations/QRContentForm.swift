@@ -35,7 +35,9 @@ struct QRContentDraft {
         start == other.start && end == other.end && eventTitle.utf8.elementsEqual(other.eventTitle.utf8) && place.utf8.elementsEqual(other.place.utf8)
     }
 
-    var content: QRContent {
+    var content: QRContent { content(for: kind) }
+
+    func content(for kind: QRContentKind) -> QRContent {
         switch kind {
         case .text: .text(text)
         case .link: .link(link)
@@ -83,7 +85,7 @@ struct QRContentForm: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Password").font(.callout.weight(.medium))
                         SecureField("Network password", text: $operation.draft.password)
-                            .textFieldStyle(.roundedBorder).accessibilityLabel("Network password")
+                            .textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).accessibilityLabel("Network password")
                     }
                 }
                 Toggle("Hidden network", isOn: $operation.draft.hidden)
@@ -117,7 +119,7 @@ struct QRContentForm: View {
     private func field(_ title: String, _ prompt: String, _ value: Binding<String>) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.callout.weight(.medium))
-            TextField(prompt, text: value).textFieldStyle(.roundedBorder).accessibilityLabel(title)
+            TextField(prompt, text: value).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).accessibilityLabel(title)
         }
     }
 
@@ -132,6 +134,6 @@ struct QRContentForm: View {
         PlainTextEditor(text: value, editable: !operation.busy, label: label, rejectLargeInput: operation.rejectLargeInput,
                         maximumInputBytes: QRCodeCreation.maximumInputBytes)
             .frame(height: height).background(Color(nsColor: .textBackgroundColor), in: .rect(cornerRadius: 8))
-            .clipShape(.rect(cornerRadius: 8)).overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.separator.opacity(0.6)))
+            .clipShape(.rect(cornerRadius: 8)).overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.separator.opacity(0.6)) }
     }
 }

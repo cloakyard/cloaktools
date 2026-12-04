@@ -25,7 +25,9 @@ final class AppModel {
     let automaticOptimization = AutomaticOptimization()
     private let dropZoneShortcut = DropZoneShortcut()
     private(set) var dropZoneShortcutError: String?
+    let homebrew = HomebrewModel()
     let workbench = WorkbenchNavigation()
+    private weak var workbenchQR: QRCodeOperation?
     var settingsTab: SettingsCategory = .general
     var persistenceError: String?
     var templateLibraryError: String?
@@ -125,39 +127,52 @@ final class AppModel {
                 }
             }
             NSApp.activate()
-            if let window = NSApp.keyWindow ?? NSApp.mainWindow, window.attachedSheet == nil { panel.beginSheetModal(for: window, completionHandler: completion) }
-            else { panel.begin(completionHandler: completion) }
+            panel.present(completion: completion)
         } catch { showError(error) }
     }
+    @discardableResult
     private func presentEditor<Panel: NSWindowController & OperationPanel, Content: View>(
         _ tool: WorkbenchTool, id: UUID, busy: @escaping () -> Bool = { false },
-        finish: @escaping () -> Void = {}, panel makePanel: @autoclosure () -> Panel,
+        hasEdits: @escaping () -> Bool = { false }, finish: @escaping () -> Void = {}, panel makePanel: @autoclosure () -> Panel,
         @ViewBuilder content: (@escaping () -> Void) -> Content
-    ) {
-        if workbench.present(tool, busy: busy, finish: finish, content: content) { return }
+    ) -> Bool {
+        if workbench.present(tool, busy: busy, hasEdits: hasEdits, finish: finish, content: content) { return true }
         let controller = makePanel()
         operationWindows[id] = controller
         controller.onClose = { [weak self] in self?.operationWindows[id] = nil }
         controller.showWindow(nil)
         controller.window?.makeKeyAndOrderFront(nil)
         NSApp.activate()
+        return false
     }
 
     private func display(_ operation: FileOperation) {
         let tool: WorkbenchTool = operation.isCreation ? .newFile : .convert
-        presentEditor(tool, id: operation.id, busy: { operation.busy }, panel: OperationWindow(operation: operation)) { close in
+        let name = operation.name, destination = operation.destination
+        let template = operation.selectedTemplateID, options = operation.conversionOptions
+        presentEditor(tool, id: operation.id, busy: { operation.busy }, hasEdits: {
+            operation.output == nil && (operation.name != name || operation.destination != destination ||
+                operation.selectedTemplateID != template || operation.conversionOptions != options)
+        }, panel: OperationWindow(operation: operation)) { close in
             OperationView(operation: operation, close: close)
         }
     }
 
     private func display(_ operation: ImageFitOperation) {
-        presentEditor(.fit, id: operation.id, busy: { operation.busy }, panel: ImageFitWindow(operation: operation)) { close in
+        let draft = operation.draft, destination = operation.destination
+        presentEditor(.fit, id: operation.id, busy: { operation.busy }, hasEdits: {
+            operation.output == nil && (operation.draft != draft || operation.destination != destination || operation.result != nil)
+        }, panel: ImageFitWindow(operation: operation)) { close in
             ImageFitView(inWorkbench: true, operation: operation, close: close)
         }
     }
 
     private func display(_ operation: MediaOperation) {
-        presentEditor(.exportMedia, id: operation.id, busy: { operation.busy }, finish: operation.finish, panel: MediaWindow(operation: operation)) { close in
+        let name = operation.name, destination = operation.destination
+        presentEditor(.exportMedia, id: operation.id, busy: { operation.busy }, hasEdits: {
+            operation.output == nil && (operation.name != name || operation.destination != destination ||
+                operation.preset != operation.initialPreset)
+        }, finish: operation.finish, panel: MediaWindow(operation: operation)) { close in
             MediaOperationView(operation: operation, close: close)
                 .onDisappear { operation.player?.pause() }
         }
@@ -191,7 +206,9 @@ final class AppModel {
             func review(in folder: URL) {
                 guard self.hasRoomForOperation() else { return }
                 let operation = FileSetOperation(definition: definition, sources: sources, preferences: preferences, destination: folder)
-                self.presentEditor(.fileSet, id: operation.id, busy: { operation.busy }, panel: FileSetWindow(operation: operation)) { close in
+                self.presentEditor(.fileSet, id: operation.id, busy: { operation.busy }, hasEdits: {
+                    operation.output == nil && (operation.destination != folder || (operation.savedMessage == nil && operation.definition != definition))
+                }, panel: FileSetWindow(operation: operation)) { close in
                     FileSetView(operation: operation, close: close)
                 }
             }
@@ -203,9 +220,7 @@ final class AppModel {
                 if response == .OK, let folder = panel.url { review(in: folder) }
             }
             NSApp.activate()
-            if let window = NSApp.keyWindow ?? NSApp.mainWindow, window.attachedSheet == nil {
-                panel.beginSheetModal(for: window, completionHandler: completion)
-            } else { panel.begin(completionHandler: completion) }
+            panel.present(completion: completion)
         } catch { showError(error) }
     }
     func savePreset(_ preset: FolderPreset) throws {
@@ -247,20 +262,23 @@ final class AppModel {
         let picker = NSOpenPanel()
         picker.title = "Choose an original from a CloakTools Backup folder"
         picker.prompt = "Review Backup"
-        guard picker.runModal() == .OK, let file = picker.url else { return }
-        do {
-            let backup = try OptimizationBackup(backupFile: file)
-            let review = NSAlert()
-            review.messageText = "Restore “\(backup.originalURL.lastPathComponent)”?"
-            review.informativeText = "The original will return to \(backup.originalURL.path). The current optimized version will move into the backup folder."
-            review.addButton(withTitle: "Restore Original")
-            review.addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}"
-            if review.runModal() == .alertFirstButtonReturn {
-                try backup.restore()
-                recentOptimizations.restored(backup.backupURL)
-                NSWorkspace.shared.activateFileViewerSelecting([backup.originalURL])
+        let owner = WindowPresentation.owner
+        picker.chooseURL(for: owner) { [self] file in
+            Task {
+                do {
+                    let backup = try OptimizationBackup(backupFile: file)
+                    let review = NSAlert()
+                    review.messageText = "Restore “\(backup.originalURL.lastPathComponent)”?"
+                    review.informativeText = "The original will return to \(backup.originalURL.path). The current optimized version will move into the backup folder."
+                    review.addButton(withTitle: "Restore Original")
+                    review.addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}"
+                    guard await review.present(for: owner) == .alertFirstButtonReturn else { return }
+                    try backup.restore()
+                    recentOptimizations.restored(backup.backupURL)
+                    NSWorkspace.shared.activateFileViewerSelecting([backup.originalURL])
+                } catch { showError(error) }
             }
-        } catch { showError(error) }
+        }
     }
 
     func showDropZone() {
@@ -306,19 +324,18 @@ final class AppModel {
     func chooseCreationFolder() {
         let panel = NSOpenPanel(); panel.title = "Create a file in…"; panel.prompt = "Choose Folder"
         panel.canChooseFiles = false; panel.canChooseDirectories = true; panel.allowsMultipleSelection = false
-        if panel.runModal() == .OK, let folder = panel.url { present(.create(folder: folder, template: .text)) }
+        panel.chooseURL { [self] folder in present(.create(folder: folder, template: .text)) }
     }
     func chooseImage() {
         let panel = NSOpenPanel(); panel.title = "Convert an image"; panel.prompt = "Choose Image"
         panel.allowedContentTypes = ImageConversion.inputTypes; panel.allowsMultipleSelection = false
-        if panel.runModal() == .OK, let input = panel.url { present(.convert(image: input)) }
+        panel.chooseURL { [self] input in present(.convert(image: input)) }
     }
     func chooseImageToFit() {
         guard hasRoomForOperation() else { return }
         let panel = NSOpenPanel(); panel.title = "Make an image fit"; panel.prompt = "Choose Image"
         panel.allowedContentTypes = ImageConversion.inputTypes; panel.allowsMultipleSelection = false; panel.canChooseDirectories = false
-        guard panel.runModal() == .OK, let input = panel.url else { return }
-        present(.fit(image: input))
+        panel.chooseURL { [self] input in present(.fit(image: input)) }
     }
     func present(_ intent: FinderIntent) {
         switch intent {
@@ -329,7 +346,11 @@ final class AppModel {
         case let .structure(folder):
             guard hasRoomForOperation() else { return }
             let review = StructureReview(folder)
-            showReview(.structure, task: review.task) { close in
+            let name = review.name, destination = review.destination
+            showReview(.structure, task: review.task, hasEdits: {
+                review.output == nil && (review.destination != destination || (!review.matchesSavedSet &&
+                    (review.name != name || review.selection != Set(review.structure?.paths ?? []))))
+            }) { close in
                 StructureReviewView(review: review, saveSet: self.saveFileSet, close: close)
             }
             return
@@ -351,6 +372,16 @@ final class AppModel {
             }
             let review = ComparisonReview(first, second)
             showReview(.compare, task: review.task) { ComparisonReviewView(review: review, close: $0) }
+            return
+        case let .smartRename(files):
+            guard hasRoomForOperation() else { return }
+            let review = SmartRenameReview(files)
+            showReview(.smartRename, task: review.task, hasEdits: {
+                review.rows.contains { $0.renamed == nil && $0.stem != $0.file.originalStem } ||
+                    (!review.style.isEmpty && review.renamedCount == 0)
+            }) { close in
+                SmartRenameView(review: review, close: close)
+            }
             return
         case let .collect(files):
             collectForSharing(files)
@@ -381,41 +412,59 @@ final class AppModel {
 
     func choosePDFFiles() {
         let panel = PDFOperation.filePanel()
-        if panel.runModal() == .OK { presentPDF(panel.urls) }
+        panel.chooseURLs { [self] urls in presentPDF(urls) }
     }
     func choosePDFToOrganize() {
         guard hasRoomForOperation() else { return }
         let panel = NSOpenPanel(); panel.title = "Organize a PDF"; panel.prompt = "Choose PDF"
         panel.allowedContentTypes = [.pdf]; panel.allowsMultipleSelection = false; panel.canChooseDirectories = false
         panel.message = "Choose an ordinary PDF with up to 200 pages and 100 MB. The original stays unchanged."
-        guard panel.runModal() == .OK, let input = panel.url, hasRoomForOperation() else { return }
-        do {
-            let operation = PDFPagesOperation(sourceURL: input, preferences: try store.load())
-            presentEditor(.pages, id: operation.id, busy: { operation.busy }, finish: operation.finishPreview, panel: PDFPagesWindow(operation: operation)) { close in
-                PDFPagesView(operation: operation, close: close)
-            }
-        } catch { showError(error) }
+        panel.chooseURL { [self] input in
+            guard hasRoomForOperation() else { return }
+            do {
+                let operation = PDFPagesOperation(sourceURL: input, preferences: try store.load())
+                let name = operation.name, destination = operation.destination
+                presentEditor(.pages, id: operation.id, busy: { operation.busy }, hasEdits: {
+                    operation.output == nil && (operation.name != name || operation.destination != destination ||
+                        !operation.range.isEmpty || operation.pages.enumerated().contains { index, page in
+                            page.id != index || !page.included || page.quarterTurns != 0
+                        })
+                }, finish: operation.finishPreview, panel: PDFPagesWindow(operation: operation)) { close in
+                    PDFPagesView(operation: operation, close: close)
+                }
+            } catch { showError(error) }
+        }
     }
     func chooseMediaToExport(subtitles: Bool = false) {
         guard hasRoomForOperation() else { return }
-        guard let input = chooseMediaSource(title: subtitles ? "Generate subtitles" : "Export media"), hasRoomForOperation() else { return }
-        if subtitles {
-            let operation = SubtitleOperation(url: input)
-            operation.prepare()
-            presentEditor(.subtitles, id: operation.task.id, busy: { operation.busy }, finish: operation.finish,
-                          panel: FinderReviewWindow("Generate Subtitles", task: operation.task, finish: operation.finish,
-                                                    busy: { operation.busy }) { SubtitleView(operation: operation, close: $0) }) {
-                SubtitleView(operation: operation, close: $0)
+        chooseMediaSource(title: subtitles ? "Generate subtitles" : "Export media") { [self] input in
+            guard hasRoomForOperation() else { return }
+            if subtitles {
+                let operation = SubtitleOperation(url: input)
+                operation.prepare()
+                presentEditor(.subtitles, id: operation.task.id, busy: { operation.busy }, hasEdits: { operation.output == nil && !operation.cues.isEmpty }, finish: operation.finish,
+                              panel: FinderReviewWindow("Generate Subtitles", task: operation.task, finish: operation.finish,
+                                                        busy: { operation.busy }) { SubtitleView(operation: operation, close: $0) }) {
+                    SubtitleView(operation: operation, close: $0)
+                }
+            } else {
+                display(MediaOperation(sourceURL: input, revealOutput: preferences.revealConvertedFile))
             }
-        } else {
-            display(MediaOperation(sourceURL: input, revealOutput: preferences.revealConvertedFile))
         }
+    }
+    func chooseSmartRenameFiles() {
+        let panel = NSOpenPanel()
+        panel.title = "Smart Rename"
+        panel.prompt = "Review Files"
+        panel.message = "Choose up to 32 files to rename in their current folders."
+        panel.allowsMultipleSelection = true
+        panel.chooseURLs { [self] urls in present(.smartRename(files: urls)) }
     }
     func chooseCopyFiles() {
         let panel = NSOpenPanel(); panel.title = "Copy names and paths"; panel.prompt = "Choose Items"
         panel.canChooseFiles = true; panel.canChooseDirectories = true; panel.allowsMultipleSelection = true
         panel.message = "Choose up to 200 files or folders. Only their names and paths are used."
-        if panel.runModal() == .OK { presentCopy(panel.urls) }
+        panel.chooseURLs { [self] urls in presentCopy(urls) }
     }
     func presentDeveloperText(_ tool: DeveloperTextTool) {
         guard hasRoomForOperation() else { return }
@@ -425,7 +474,10 @@ final class AppModel {
             let page: WorkbenchTool = tool == .json ? .json : .base64
             let image = tool == .base64 ? Base64ImageOperation() : nil
             image?.onSaved = workbench.endEditingAfterSave(on: page)
-            presentEditor(page, id: operation.id, busy: { image?.saving == true }, finish: {
+            presentEditor(page, id: operation.id, busy: { image?.saving == true }, hasEdits: {
+                (!operation.input.isEmpty && !operation.copied) ||
+                (image.map { !$0.input.isEmpty && $0.savedURL == nil && !$0.copied } ?? false)
+            }, finish: {
                 operation.invalidate()
                 image?.cancel()
             }, panel: DeveloperTextWindow(operation: operation)) { close in
@@ -439,7 +491,11 @@ final class AppModel {
             guard try store.load().developerToolsEnabled else { throw ToolAvailabilityError.developerToolsOff }
             let operation = SampleFileOperation()
             operation.onSaved = workbench.endEditingAfterSave(on: .sample)
-            presentEditor(.sample, id: operation.id, busy: { operation.saving }, finish: operation.cancel, panel: SampleFileWindow(operation: operation)) { close in
+            presentEditor(.sample, id: operation.id, busy: { operation.saving }, hasEdits: {
+                operation.savedURL == nil && !operation.copied &&
+                    (operation.prepared != nil || operation.format != .json || operation.unit != .kibibytes ||
+                     operation.records != "10" || operation.size != "1" || operation.name != "Sample data")
+            }, finish: operation.cancel, panel: SampleFileWindow(operation: operation)) { close in
                 SampleFileView(operation: operation, close: close)
             }
         } catch { showError(error) }
@@ -448,20 +504,30 @@ final class AppModel {
     func presentQRReader() { presentQRWindow(reading: true) }
     func presentQRReader(image: URL) { presentQRWindow(reading: true, image: image) }
     private func presentQRWindow(reading: Bool, image: URL? = nil) {
+        let page: WorkbenchTool = reading ? .readQR : .createQR
+        if image == nil, let workbenchQR, workbench.draft(for: page) != nil {
+            workbenchQR.reading = reading
+            workbench.show(page)
+            workbench.showWindow?()
+            return
+        }
         guard hasRoomForOperation() else { return }
         let operation = QRCodeOperation()
         operation.reading = reading
-        let page: WorkbenchTool = reading ? .readQR : .createQR
         let reader = QRCodeReadOperation()
         if let image { reader.read(image) }
         operation.onSaved = workbench.endEditingAfterSave(on: page)
         reader.onSaved = operation.onSaved
-        presentEditor(page, id: operation.id, busy: { operation.saving || reader.saving }, finish: {
+        let embedded = presentEditor(page, id: operation.id, busy: { operation.saving || reader.saving }, hasEdits: {
+            operation.hasUnsavedChanges ||
+            (reader.savedURL == nil && !reader.copied && reader.prepared != nil)
+        }, finish: {
             operation.cancel()
             reader.cancel()
         }, panel: QRCodeWindow(operation: operation, reader: reader)) { close in
             QRCodeWorkspace(operation: operation, reader: reader, close: close)
         }
+        if embedded { workbenchQR = operation }
     }
     func presentFileList() { presentFileList([]) }
     func presentFileList(_ urls: [URL]) {
@@ -469,7 +535,9 @@ final class AppModel {
         let operation = FileListOperation()
         operation.add(urls)
         operation.onSaved = workbench.endEditingAfterSave(on: .fileList)
-        presentEditor(.fileList, id: operation.id, busy: { operation.saving }, finish: operation.cancel, panel: FileListWindow(operation: operation)) { close in
+        presentEditor(.fileList, id: operation.id, busy: { operation.saving }, hasEdits: {
+            operation.savedURL == nil && !operation.copied && (!operation.items.isEmpty || operation.name != "File list")
+        }, finish: operation.cancel, panel: FileListWindow(operation: operation)) { close in
             FileListView(operation: operation, close: close)
         }
     }
@@ -477,7 +545,10 @@ final class AppModel {
         guard hasRoomForOperation() else { return }
         let operation = TextCleanupOperation()
         operation.onSaved = workbench.endEditingAfterSave(on: .cleanup)
-        presentEditor(.cleanup, id: operation.id, busy: { operation.saving }, finish: operation.cancel, panel: TextCleanupWindow(operation: operation)) { close in
+        presentEditor(.cleanup, id: operation.id, busy: { operation.saving }, hasEdits: {
+            operation.savedURL == nil && !operation.copied &&
+                (!operation.input.isEmpty || operation.name != "Cleaned text" || operation.options != TextCleanupOptions())
+        }, finish: operation.cancel, panel: TextCleanupWindow(operation: operation)) { close in
             TextCleanupView(operation: operation, close: close)
         }
     }
@@ -485,7 +556,9 @@ final class AppModel {
         guard hasRoomForOperation() else { return }
         let operation = MarkdownDigestOperation()
         operation.onSaved = workbench.endEditingAfterSave(on: .digest)
-        presentEditor(.digest, id: operation.id, busy: { operation.saving }, finish: operation.cancel, panel: MarkdownDigestWindow(operation: operation)) { close in
+        presentEditor(.digest, id: operation.id, busy: { operation.saving }, hasEdits: {
+            operation.savedURL == nil && !operation.copied && (!operation.files.isEmpty || operation.name != "File digest")
+        }, finish: operation.cancel, panel: MarkdownDigestWindow(operation: operation)) { close in
             MarkdownDigestView(operation: operation, close: close)
         }
     }
@@ -495,7 +568,9 @@ final class AppModel {
             guard try store.load().developerToolsEnabled else { throw ToolAvailabilityError.developerToolsOff }
             let operation = ExampleCopyOperation()
             operation.onSaved = workbench.endEditingAfterSave(on: .example)
-            presentEditor(.example, id: operation.id, busy: { operation.saving }, finish: operation.cancel, panel: ExampleCopyWindow(operation: operation)) { close in
+            presentEditor(.example, id: operation.id, busy: { operation.saving }, hasEdits: {
+                operation.savedURL == nil && !operation.copied && (operation.prepared != nil || operation.name != "Configuration example")
+            }, finish: operation.cancel, panel: ExampleCopyWindow(operation: operation)) { close in
                 ExampleCopyView(operation: operation, close: close)
             }
         } catch { showError(error) }
@@ -513,7 +588,11 @@ final class AppModel {
         guard hasRoomForOperation() else { return }
         do {
             let operation = PDFOperation(files: files, preferences: try store.load())
-            presentEditor(.pdf, id: operation.id, busy: { operation.busy }, panel: PDFOperationWindow(operation: operation)) { close in
+            let name = operation.name, destination = operation.destination
+            presentEditor(.pdf, id: operation.id, busy: { operation.busy }, hasEdits: {
+                operation.output == nil && (operation.name != name || operation.destination != destination ||
+                    operation.items.map(\.sourceURL) != files)
+            }, panel: PDFOperationWindow(operation: operation)) { close in
                 PDFOperationView(operation: operation, close: close)
             }
         } catch { showError(error) }
@@ -524,17 +603,21 @@ final class AppModel {
             // Capture at the explicit action, before the folder picker; no background reads.
             let input = try ClipboardCapture.read()
             let snapshot = try store.load()
-            let folder: URL
-            if let destination { folder = destination }
-            else {
+            func openEditor(in folder: URL) {
+                guard hasRoomForOperation() else { return }
+                let operation = ClipboardOperation(input: input, destination: folder, preferences: snapshot)
+                presentEditor(.clipboard, id: operation.id, busy: { operation.busy }, hasEdits: {
+                    operation.document != nil && operation.output == nil
+                }, panel: ClipboardWindow(operation: operation)) { close in
+                    ClipboardView(operation: operation, close: close)
+                }
+            }
+            if let destination {
+                openEditor(in: destination)
+            } else {
                 let panel = NSOpenPanel(); panel.title = "Save clipboard contents in…"; panel.prompt = "Choose Folder"
                 panel.canChooseFiles = false; panel.canChooseDirectories = true; panel.allowsMultipleSelection = false
-                guard panel.runModal() == .OK, let selection = panel.url, hasRoomForOperation() else { return }
-                folder = selection
-            }
-            let operation = ClipboardOperation(input: input, destination: folder, preferences: snapshot)
-            presentEditor(.clipboard, id: operation.id, busy: { operation.busy }, panel: ClipboardWindow(operation: operation)) { close in
-                ClipboardView(operation: operation, close: close)
+                panel.chooseURL(openEditor)
             }
         } catch { showError(error) }
     }
@@ -543,13 +626,14 @@ final class AppModel {
         panel.title = "Import a text template"; panel.prompt = "Import Template"
         panel.message = "Choose a UTF-8 text or source file up to 1 MB. CloakTools keeps its own copy."
         panel.canChooseDirectories = false; panel.allowsMultipleSelection = false
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        do {
-            let imported = try CustomTemplate.importing(url)
-            guard preferences.tools.includes(.custom(imported)) else { throw ToolAvailabilityError.developerToolsOff }
-            var updated = try library.load(); updated.append(imported)
-            try library.save(updated); customTemplates = updated; templateLibraryError = nil
-        } catch { showError(error) }
+        panel.chooseURL { [self] url in
+            do {
+                let imported = try CustomTemplate.importing(url)
+                guard preferences.tools.includes(.custom(imported)) else { throw ToolAvailabilityError.developerToolsOff }
+                var updated = try library.load(); updated.append(imported)
+                try library.save(updated); customTemplates = updated; templateLibraryError = nil
+            } catch { showError(error) }
+        }
     }
     func saveTemplate(_ template: CustomTemplate) throws {
         try template.validate()
@@ -573,24 +657,26 @@ final class AppModel {
     func showError(_ error: Error) {
         let alert = NSAlert(); alert.messageText = "CloakTools couldn’t complete this action"
         alert.informativeText = error.localizedDescription; alert.addButton(withTitle: "OK")
-        NSApp.activate(); alert.runModal()
+        let owner = WindowPresentation.owner
+        NSApp.activate()
+        Task { await alert.present(for: owner) }
     }
 }
 
 extension AppModel {
     private func showReview<Content: View>(_ tool: WorkbenchTool, task: FolderTask,
-                                           finish: @escaping () -> Void = {},
+                                           hasEdits: @escaping () -> Bool = { false }, finish: @escaping () -> Void = {},
                                            @ViewBuilder content: (@escaping () -> Void) -> Content) {
-        presentEditor(tool, id: task.id, busy: { task.busy }, finish: finish,
+        presentEditor(tool, id: task.id, busy: { task.busy }, hasEdits: hasEdits, finish: finish,
                       panel: FinderReviewWindow(tool.rawValue, task: task, finish: finish, content: content), content: content)
     }
 
     func chooseStructure() {
-        if let folder = chooseFinderFolder("Choose the folder whose structure you want to reuse") { present(.structure(folder: folder)) }
+        chooseFinderFolder("Choose the folder whose structure you want to reuse") { [self] folder in present(.structure(folder: folder)) }
     }
 
     func chooseComparison() {
-        if let first = chooseFinderFolder("Choose the first folder to compare") { present(.compare(first: first, second: nil)) }
+        chooseFinderFolder("Choose the first folder to compare") { [self] first in present(.compare(first: first, second: nil)) }
     }
 
     private func updateSharingStatus() {
@@ -652,7 +738,10 @@ extension AppModel {
             workbench.show(.optimize)
             workbench.showWindow?()
         } else {
-            showReview(.optimize, task: review.task, finish: { [weak self] in self?.optimizer = nil }) { close in
+            let options = review.options
+            showReview(.optimize, task: review.task, hasEdits: {
+                !review.isComplete && (!review.rows.isEmpty || review.options != options)
+            }, finish: { [weak self] in self?.optimizer = nil }) { close in
                 OptimizationView(review: review, close: close)
             }
         }
@@ -679,7 +768,10 @@ extension AppModel {
         } else if workbench.drafts[.collect] != nil {
             workbench.show(.collect); workbench.showWindow?()
         } else {
-            showReview(.collect, task: review.task, finish: { [weak self] in
+            let name = review.name
+            showReview(.collect, task: review.task, hasEdits: {
+                review.output == nil && (!review.files.isEmpty || review.name != name)
+            }, finish: { [weak self] in
                 self?.finderCollectionActive = false
                 self?.sharingStatus?.remove()
                 self?.sharingStatus = nil

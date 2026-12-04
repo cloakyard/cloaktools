@@ -52,7 +52,7 @@
     "Spoken screen-reader acceptance",
     "Native release, signing and tool acceptance remain tracked separately"
   ],
-  "contractVersion": "1.8.6",
+  "contractVersion": "1.8.13",
   "viewCoverage": {
     "identity": [
       "36px mark",
@@ -186,8 +186,10 @@
       "airImplemented": true,
       "validated": true,
       "evidence": [
+        "docs/air/evidence/element-audit-2026-12-04.json",
         "docs/air/AUDIT-2026-11-17.md",
-        "docs/air/INTEGRATION-2026-11-17.md"
+        "docs/air/INTEGRATION-2026-11-17.md",
+        "docs/air/landing-artwork-2026-12-04.md"
       ]
     },
     {
@@ -241,6 +243,7 @@
       "airImplemented": true,
       "validated": true,
       "evidence": [
+        "docs/air/evidence/element-audit-2026-12-04.json",
         "docs/air/AUDIT-2026-11-17.md",
         "docs/air/INTEGRATION-2026-11-17.md"
       ]
@@ -253,7 +256,8 @@
       "validated": true,
       "evidence": [
         "docs/air/AUDIT-2026-11-17.md",
-        "docs/air/INTEGRATION-2026-11-17.md"
+        "docs/air/INTEGRATION-2026-11-17.md",
+        "docs/air/evidence/recovery-layout-2026-12-04.json"
       ]
     },
     {
@@ -263,10 +267,14 @@
       "airImplemented": true,
       "validated": true,
       "evidence": [
+        "docs/air/evidence/workbench-captures-2026-12-04.json",
+        "docs/air/evidence/link-rule-reflow-2026-12-04.json",
+        "docs/air/evidence/element-audit-2026-12-04.json",
         "docs/air/landing-reveals-2026-11-24.md",
         "docs/air/AUDIT-2026-11-17.md",
         "docs/air/INTEGRATION-2026-11-17.md",
-        "docs/air/RETINA-WORKBENCH-2026-11-18.md"
+        "docs/air/RETINA-WORKBENCH-2026-11-18.md",
+        "docs/air/landing-artwork-2026-12-04.md"
       ],
       "notes": "The November 18 review covers new native light and dark product captures at 390, 820, 1280 and 1600 CSS pixels."
     },
@@ -354,8 +362,11 @@
       "airImplemented": true,
       "validated": true,
       "evidence": [
+        "docs/air/evidence/link-rule-reflow-2026-12-04.json",
         "docs/air/AUDIT-2026-11-17.md",
-        "docs/air/INTEGRATION-2026-11-17.md"
+        "docs/air/INTEGRATION-2026-11-17.md",
+        "docs/air/landing-artwork-2026-12-04.md",
+        "docs/air/evidence/recovery-layout-2026-12-04.json"
       ]
     },
     {
@@ -366,7 +377,8 @@
       "validated": true,
       "evidence": [
         "docs/air/AUDIT-2026-11-17.md",
-        "docs/air/INTEGRATION-2026-11-17.md"
+        "docs/air/INTEGRATION-2026-11-17.md",
+        "docs/air/landing-artwork-2026-12-04.md"
       ]
     }
   ]

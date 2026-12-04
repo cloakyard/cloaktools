@@ -13,7 +13,7 @@
     "Create files. Prepare images.",
     "Open links in the right app."
   ],
-  "artAlt": "Three folded documents for source code, an image and an outgoing link, arranged in a tool tray.",
-  "imageAlt": "CloakTools \u2014 Small tasks. Less friction. A native Mac toolkit, with three folded documents arranged in a tool tray.",
-  "imagePath": "/og.png?v=air-icons-20261201"
+  "artAlt": "A folded Rust file, two sizes of a landscape print and a browser with an address slip in a cobalt-edged tray.",
+  "imageAlt": "CloakTools — Small tasks. Less friction. A code file, a resized photo and a browser rule sit in a blue frosted tray.",
+  "imagePath": "/og.png?v=6cd4f57b4b86"
 }

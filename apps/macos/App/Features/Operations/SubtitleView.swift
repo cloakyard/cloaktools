@@ -151,12 +151,12 @@ struct SubtitleView: View {
                     Text(cue.text).font(.callout).foregroundStyle(.secondary)
                     TextField("Translation", text: Binding(get: { operation.translations[language]?[index].text ?? translated.text },
                         set: { operation.translations[language]?[index].text = $0 }), axis: .vertical)
-                        .textFieldStyle(.roundedBorder).disabled(operation.busy)
+                        .textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).disabled(operation.busy)
                         .accessibilityLabel("Translation for caption \(index + 1)")
                 } else {
                     TextField("Caption", text: Binding(get: { operation.cues[index].text },
                         set: { operation.updateSource(at: index, to: $0) }), axis: .vertical)
-                        .textFieldStyle(.roundedBorder).disabled(operation.busy)
+                        .textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).disabled(operation.busy)
                         .accessibilityLabel("Original caption \(index + 1)")
                 }
             }.padding(.vertical, 3)
@@ -203,7 +203,7 @@ private struct SubtitleLanguageSheet: View {
             Text("Subtitle languages").font(.title2.bold())
             Toggle("Include original · \(SubtitleLanguage.name(operation.spoken))", isOn: $original)
             Divider()
-            TextField("Find a translation language", text: $search).textFieldStyle(.roundedBorder)
+            TextField("Find a translation language", text: $search).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle)
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
                     if let choices {

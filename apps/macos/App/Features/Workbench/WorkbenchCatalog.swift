@@ -13,6 +13,7 @@ enum WorkbenchCategory: String, CaseIterable, Identifiable {
     case media = "Images, PDFs & Media"
     case text = "Text & Sharing"
     case links = "Open Links"
+    case homebrew = "Homebrew"
     case developer = "Developer Tools"
 
     var id: Self { self }
@@ -23,6 +24,7 @@ enum WorkbenchCategory: String, CaseIterable, Identifiable {
         case .media: "photo.on.rectangle"
         case .text: "text.alignleft"
         case .links: "link"
+        case .homebrew: "shippingbox"
         case .developer: "chevron.left.forwardslash.chevron.right"
         }
     }
@@ -31,7 +33,7 @@ enum WorkbenchCategory: String, CaseIterable, Identifiable {
         switch self {
         case .finder: [
             .init(title: "Select a folder", tools: [.structure, .compare]),
-            .init(title: "Select files", tools: [.collect, .copy]),
+            .init(title: "Select files", tools: [.smartRename, .collect, .copy]),
             .init(title: "Select an image", tools: [.fit, .readQR])
         ]
         case .files: [
@@ -52,6 +54,7 @@ enum WorkbenchCategory: String, CaseIterable, Identifiable {
             .init(title: "Open or test", tools: [.openLink, .testLink]),
             .init(title: "Preferences", tools: [.linkSettings])
         ]
+        case .homebrew: [.init(title: "Maintenance", tools: [.homebrew])]
         case .developer: [
             .init(title: "Inspect and transform", tools: [.json, .base64]),
             .init(title: "Test data and starters", tools: [.sample, .example, .languageSettings])
@@ -73,6 +76,7 @@ enum WorkbenchTool: String, CaseIterable, Identifiable {
     case pdf = "Combine files into a PDF"
     case fileList = "Export a file list"
     case structure = "Reuse a folder structure"
+    case smartRename = "Smart Rename"
     case collect = "Collect copies for sharing"
     case compare = "Compare two folders"
     case fileSet = "Create a folder with a set of files"
@@ -93,6 +97,7 @@ enum WorkbenchTool: String, CaseIterable, Identifiable {
     case openLink = "Open a link once"
     case testLink = "Test a link rule"
     case linkSettings = "Manage link rules and defaults"
+    case homebrew = "Manage Homebrew"
     case json = "Format or check JSON"
     case base64 = "Encode or decode Base64"
     case sample = "Generate sample files"
@@ -109,6 +114,7 @@ enum WorkbenchTool: String, CaseIterable, Identifiable {
         case .pdf: "Arrange documents and images in reading order."
         case .fileList: "Save names, sizes and other details as CSV or Markdown."
         case .structure: "Choose subfolders to recreate empty or save as a file set."
+        case .smartRename: "Suggest names for selected files with Apple Intelligence."
         case .collect: "Gather files from different locations and review the copy names."
         case .compare: "Find missing or changed files in a working folder and its backup."
         case .fileSet: "Review the folder tree and files before creating them together."
@@ -129,6 +135,7 @@ enum WorkbenchTool: String, CaseIterable, Identifiable {
         case .openLink: "Choose an app for this link and bypass routing rules."
         case .testLink: "Preview which app your rules would choose for a web or email link."
         case .linkSettings: "Choose default apps and edit web and email rules in Settings."
+        case .homebrew: "Find, install, uninstall and update packages, or clean up cached downloads."
         case .json: "Validate, indent or minify JSON and locate syntax errors."
         case .base64: "Convert between Base64 and text or image data."
         case .sample: "Create test files as JSON, CSV, plain text or binary."
@@ -145,6 +152,7 @@ enum WorkbenchTool: String, CaseIterable, Identifiable {
         case .pdf: "doc.on.doc"
         case .fileList: "list.bullet.rectangle"
         case .structure: "folder.badge.plus"
+        case .smartRename: "character.cursor.ibeam"
         case .collect: "tray.and.arrow.down"
         case .compare: "arrow.left.arrow.right"
         case .fileSet, .savedSets: "folder.badge.plus"
@@ -164,6 +172,7 @@ enum WorkbenchTool: String, CaseIterable, Identifiable {
         case .openLink: "arrow.up.forward.app"
         case .testLink: "link.badge.plus"
         case .linkSettings: "arrow.triangle.branch"
+        case .homebrew: "shippingbox"
         case .json: "curlybraces"
         case .base64: "character.cursor.ibeam"
         case .sample: "doc.badge.gearshape"
@@ -189,6 +198,7 @@ enum WorkbenchTool: String, CaseIterable, Identifiable {
         case .subtitles: "subrip subtitles multilingual transcript transcription translation video"
         case .exportMedia: "extract audio mp4 m4a movie"
         case .example: "env JSON placeholder example copy"
+        case .homebrew: "brew search install uninstall remove upgrade formulae casks cache cleanup"
         case .json: "validate minify pretty print"
         case .languageSettings: "hello world code templates"
         default: ""

@@ -39,8 +39,7 @@ final class Base64ImageOperation {
             self.invalidate(); self.source = nil; self.sourceName = url.lastPathComponent
             self.start("Loading image…", work: { try Base64Image.capture(url) }) { model, image in model.source = image }
         }
-        if let window = NSApp.keyWindow { panel.beginSheetModal(for: window, completionHandler: completion) }
-        else { panel.begin(completionHandler: completion) }
+        panel.present(completion: completion)
     }
     func run() {
         invalidate()
@@ -71,8 +70,7 @@ final class Base64ImageOperation {
             guard response == .OK, let folder = panel.url, let self, self.revision == revision else { return }
             self.start("Saving image…", work: { try Base64Image.save(decoded, in: folder, stem: name) }) { model, url in model.savedURL = url; model.onSaved?() }
         }
-        if let window = NSApp.keyWindow { panel.beginSheetModal(for: window, completionHandler: completion) }
-        else { panel.begin(completionHandler: completion) }
+        panel.present(completion: completion)
     }
     private func start<Value: Sendable>(_ activity: String, work: @escaping @Sendable () throws -> Value, finish: @escaping @MainActor (Base64ImageOperation, Value) -> Void) {
         cancel(); self.activity = activity; error = nil
@@ -147,7 +145,7 @@ struct Base64ImageView: View {
                 }
             }
         }.onExitCommand(perform: dismissal.perform)
-        .padding(20).frame(minWidth: 520, minHeight: 540)
+        .padding(20).frame(minHeight: 540)
     }
 
     private var encodeContent: some View {
@@ -188,7 +186,7 @@ struct Base64ImageView: View {
                 imageCard(image, title: "Decoded image")
                 HStack {
                     Text("Name").foregroundStyle(.secondary)
-                    TextField("Image name", text: $operation.name).textFieldStyle(.roundedBorder).labelsHidden()
+                    TextField("Image name", text: $operation.name).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).labelsHidden()
                     Text(".\(image.fileExtension)").foregroundStyle(.secondary)
                 }.disabled(operation.busy)
             } else {
@@ -221,7 +219,7 @@ struct Base64ImageView: View {
                 if text.wrappedValue.isEmpty { Text(placeholder).font(.system(.callout, design: .monospaced)).foregroundStyle(.tertiary).padding(12).allowsHitTesting(false).accessibilityHidden(true) }
             }
             .background(Color(nsColor: .textBackgroundColor)).clipShape(.rect(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.separator.opacity(0.6)))
+            .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.separator.opacity(0.6)) }
             .frame(minHeight: 110, maxHeight: .infinity)
     }
 }

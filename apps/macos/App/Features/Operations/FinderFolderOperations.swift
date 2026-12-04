@@ -122,7 +122,7 @@ final class SharingReview {
         panel.title = "Collect files for sharing"
         panel.prompt = "Add Files"
         panel.allowsMultipleSelection = true
-        if panel.runModal() == .OK { add(panel.urls) }
+        panel.chooseURLs { [self] urls in add(urls) }
     }
 
     func save(in folder: URL) {
@@ -153,7 +153,7 @@ final class ComparisonReview {
 }
 
 @MainActor
-func chooseFinderFolder(_ title: String, startingAt folder: URL? = nil, prompt: String = "Choose Folder") -> URL? {
+func chooseFinderFolder(_ title: String, startingAt folder: URL? = nil, prompt: String = "Choose Folder", selected: @escaping (URL) -> Void) {
     let panel = NSOpenPanel()
     panel.title = title
     panel.message = title
@@ -161,7 +161,7 @@ func chooseFinderFolder(_ title: String, startingAt folder: URL? = nil, prompt: 
     panel.directoryURL = folder
     panel.canChooseDirectories = true
     panel.canChooseFiles = false
-    return panel.runModal() == .OK ? panel.url : nil
+    panel.chooseURL(selected)
 }
 
 @MainActor

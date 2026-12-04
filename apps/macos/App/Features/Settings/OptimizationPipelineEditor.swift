@@ -22,7 +22,7 @@ struct OptimizationPipelineEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             DialogHeading(title: original == nil ? "New pipeline" : "Edit pipeline", subtitle: "Matching steps run from top to bottom for each file.", symbol: "list.number")
-            TextField("Pipeline name", text: $name).textFieldStyle(.roundedBorder)
+            TextField("Pipeline name", text: $name).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle)
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(steps.indices, id: \.self) { i in

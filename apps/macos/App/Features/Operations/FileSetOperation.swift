@@ -47,8 +47,7 @@ final class FileSetOperation {
         let completion: (NSApplication.ModalResponse) -> Void = { [weak self, panel] response in
             if response == .OK, let url = panel.url { self?.destination = url; self?.error = nil }
         }
-        if let window = NSApp.keyWindow, window.attachedSheet == nil { panel.beginSheetModal(for: window, completionHandler: completion) }
-        else { panel.begin(completionHandler: completion) }
+        panel.present(completion: completion)
     }
     func review() {
         guard !busy else { return }
@@ -125,7 +124,7 @@ struct FileSetView: View {
                               cancellation: operation.cancelled ? "Cancelled. No folder was published." : nil, error: operation.error ?? (!reviewing ? operation.validation : nil))
             if let saved = operation.savedMessage { Label(saved, systemImage: "checkmark.circle").font(.caption).foregroundStyle(.secondary) }
             actions
-        }.padding(20).frame(minWidth: 500, minHeight: 500)
+        }.padding(20).frame(minHeight: 500)
             .onAppear { nameFocused = true }
             .onChange(of: operation.definition) { operation.error = nil; operation.savedMessage = nil; operation.cancelled = false }
             .sheet(item: $editingEntry) { entry in
@@ -150,7 +149,7 @@ struct FileSetView: View {
                 HStack(spacing: 12) {
                     Text("Folder name").foregroundStyle(.secondary)
                     if reviewing { Text(operation.definition.folderName).fontWeight(.medium).textSelection(.enabled); Spacer(minLength: 0) }
-                    else { TextField("Folder name", text: $operation.definition.folderName).textFieldStyle(.roundedBorder).focused($nameFocused) }
+                    else { TextField("Folder name", text: $operation.definition.folderName).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).focused($nameFocused) }
                 }.modifier(DialogCard()).disabled(operation.busy)
                 VStack(alignment: .leading, spacing: 0) {
                     HStack {
@@ -255,7 +254,7 @@ private struct FileSetEntryEditor: View {
         VStack(alignment: .leading, spacing: 14) {
             DialogHeading(title: entry.templateID == nil ? "Folder in this set" : "File in this set", subtitle: "Paths start inside the new folder.", symbol: entry.templateID == nil ? "folder.badge.plus" : "doc.badge.plus")
             VStack(alignment: .leading, spacing: 12) {
-                TextField(entry.templateID == nil ? "e.g. assets/images" : "e.g. notes/Ideas.md", text: $entry.path).textFieldStyle(.roundedBorder).focused($pathFocused).accessibilityLabel("Relative path")
+                TextField(entry.templateID == nil ? "e.g. assets/images" : "e.g. notes/Ideas.md", text: $entry.path).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).focused($pathFocused).accessibilityLabel("Relative path")
                 if entry.templateID != nil {
                     Picker("File type", selection: Binding(get: { entry.templateID ?? "builtin:text" }, set: { id in
                         entry.templateID = id
@@ -296,7 +295,7 @@ private struct FileSetSaveSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             DialogHeading(title: existing ? "Update saved set" : "Save a reusable set", subtitle: "Keep this structure for another day.", symbol: "folder.badge.gearshape")
-            TextField("Set name", text: $title).textFieldStyle(.roundedBorder).focused($focused)
+            TextField("Set name", text: $title).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).focused($focused)
             Text("Saves paths, file types and the content policy. Choose a destination each time you use it. No files are created now.").font(.callout).foregroundStyle(.secondary)
             OperationFeedback(error: error)
             DialogFooter {

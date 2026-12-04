@@ -32,8 +32,9 @@ struct FolderPresetSection: View {
             Button("Add Folder Preset…", systemImage: "plus") {
                 let panel = NSOpenPanel(); panel.title = "Choose a folder for this preset"; panel.prompt = "Choose Folder"
                 panel.canChooseFiles = false; panel.canChooseDirectories = true
-                guard panel.runModal() == .OK, let folder = panel.url else { return }
-                editing = FolderPreset(title: String((folder.lastPathComponent.isEmpty ? "New preset" : folder.lastPathComponent).prefix(80)), folder: folder)
+                panel.chooseURL { folder in
+                    editing = FolderPreset(title: String((folder.lastPathComponent.isEmpty ? "New preset" : folder.lastPathComponent).prefix(80)), folder: folder)
+                }
             }.disabled(model.presetError != nil || model.folderPresets.count >= FolderPresetStore.maximumPresets)
         } header: { Text("Folder presets") } footer: {
             Text("Save a destination and file choices. Each use opens a review.")
@@ -71,7 +72,7 @@ struct FolderPresetEditor: View {
                     Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 12) {
                         GridRow {
                             Text("Preset name").foregroundStyle(.secondary)
-                            TextField("e.g. Work notes", text: $draft.title).textFieldStyle(.roundedBorder)
+                            TextField("e.g. Work notes", text: $draft.title).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle)
                                 .focused($titleFocused).accessibilityLabel("Preset name")
                         }
                         GridRow {
@@ -84,7 +85,7 @@ struct FolderPresetEditor: View {
                         GridRow {
                             Text("File name").foregroundStyle(.secondary)
                             HStack(spacing: 6) {
-                                TextField("Name without extension", text: $draft.name).textFieldStyle(.roundedBorder)
+                                TextField("Name without extension", text: $draft.name).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle)
                                     .accessibilityLabel("Preset file name, without extension")
                                 if let source { Text(".\(source.fileExtension)").foregroundStyle(.secondary) }
                             }
@@ -122,6 +123,6 @@ struct FolderPresetEditor: View {
     private func chooseFolder() {
         let panel = NSOpenPanel(); panel.title = "Choose preset folder"; panel.prompt = "Choose Folder"
         panel.directoryURL = draft.folder; panel.canChooseFiles = false; panel.canChooseDirectories = true
-        if panel.runModal() == .OK, let folder = panel.url { draft.folder = folder; error = nil }
+        panel.chooseURL { folder in draft.folder = folder; error = nil }
     }
 }

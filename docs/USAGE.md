@@ -77,11 +77,33 @@ Existing preferences from older versions migrate with Developer Tools On and onb
 
 ## Find your tools
 
-Choose **Finder Tools**, **Files & Templates**, **Images, PDFs & Media**, **Text & Sharing**, **Open Links**, or the optional **Developer Tools**. Each page groups related actions and describes what each tool produces. Press **⌘F** to reveal the search field and search across visible categories. “PDF” lists PDF assembly and page organization first. “Merge PDF” narrows it to assembly, which you can open with **⌘Return**. When several results match, choose the one you want.
+Choose **Finder Tools**, **Files & Templates**, **Images, PDFs & Media**, **Text & Sharing**, **Open Links**, **Homebrew**, or the optional **Developer Tools**. Each page groups related actions and describes what each tool produces. Press **⌘F** to reveal the search field and search across visible categories. “PDF” lists PDF assembly and page organization first. “Merge PDF” narrows it to assembly, which you can open with **⌘Return**. When several results match, choose the one you want.
 
-Select an action to open its editor. A Finder selection enters the review with its files already supplied. **Back (⌘[)** returns to the category or search results you came from. Choose **Resume** in the results or select the draft under **In Progress** to continue editing. Cancel, Close or Done releases that draft. A second incoming request for the same tool can open an independent review window.
+Select an action to open its editor. A Finder selection enters the review with its files already supplied. **Back (⌘[)** returns to the category or search results you came from. Choose **Resume** in the results or select the draft under **In Progress** to continue editing. Closing the Workbench keeps edited drafts in memory until you quit. Closing an edited draft or quitting with edits asks before discarding them. Both QR launchers share one draft. A second incoming request for the same tool can open an independent review window.
 
 Open **Settings** from the sidebar or with **⌘,**. General holds the tool choice and file-opening preferences. Finder holds workspace and extension setup, Images holds conversion defaults, and Links holds rules and destinations. Language starters live in the optional Developer tab. Privacy and About have their own tabs. For tested entry points and outputs, see the [Workbench verification](verification/WORKBENCH.md).
+
+## Homebrew
+
+Choose **Homebrew** in the development Workbench sidebar, or search for **brew**. If Homebrew is missing, choose **Download Installer** and open **Homebrew.pkg** from your downloads. Return to CloakTools or choose **Check Again**.
+
+Choose **Packages** to browse installed packages. Open the **All Types** menu beside the search field and choose **Formulae** or **Casks** to narrow the list. Type a name to search the catalog within that type, then choose **Install** beside a match. Clearing the search returns to installed packages of the selected type. The search and type stay selected when switching between Packages and Maintenance.
+
+In Packages, **⌘F** searches packages and **⇧⌘F** searches Workbench tools. The Workbench remembers the Homebrew section, search and type filter as you move between categories. Enter a command name or paste a terminal message such as `zsh: command not found: rg`. Matching formulae appear first with **Provides rg** and the usual Install action. Select **All Types** or **Formulae** for command lookup. Click a package name for its description, homepage, and installed and available versions. Choose **Install** in the details of an available package. If the local catalog read fails, **Retry** checks it again. Installed formulae also show whether they were requested directly and which installed Homebrew packages depend on them. The trash button opens **Uninstall** confirmation for that package. Homebrew checks for other packages that depend on it. The **Refresh Catalog** toolbar button updates Homebrew’s catalog and rereads the installed list. If Homebrew cannot place a compatible app in the shared Applications folder, choose **Install for Me** to install in your personal Applications folder. Homebrew continues managing the cask. Official casks containing a verified signed installer can request macOS approval for a direct package or a package inside a ZIP or disk image. The system selects the authentication methods.
+
+When an update needs to remove the previous version, review its name and version first. For supported receipt-based removals, the review names the app or JDK bundles. CloakTools checks their contents and ownership again before removal. If the cask declares a graphical installer or a dedicated graphical uninstaller, use **Open Installer** or **Open Uninstaller**. CloakTools checks Homebrew and available vendor receipts or app identities when you return. **Check Status** repeats the check. **Installed outside Homebrew** means vendor evidence was found and Homebrew has no installed record. If a graphical route cannot be verified, **Visit Developer** opens the cask’s HTTPS homepage when available.
+
+**Maintenance** reads available updates from the current Homebrew catalog. **Check for Updates** refreshes Homebrew and its catalog. Compare the installed and available versions of tools and apps. Choose **Update** beside a package or expand **Review individual updates** for a longer list. **Update All** works through eligible packages individually. One package needing approval or failing an update leaves the others free to finish. Choose **Review Remaining…** to approve an update, follow the developer’s installer, retry an error or **Skip for Now**. Skipping leaves the package eligible for the next update check. After **Update All**, choose **View Receipt…** for the observed version changes and any items that still need attention. The last receipt stays in memory for this session. Pinned packages stay pinned. A supported installer can request approval during an update.
+
+Under **Cleanup**, choose **Preview…** to see which cached downloads, old versions and stale files Homebrew can remove. Review the estimate and choose **Clean Up** to proceed. For installed packages, choose **Unused dependencies → Review…**. CloakTools shows the formulae Homebrew considers unused. Choose **Keep Installed** for a tool you use directly. Homebrew records it as explicitly requested and recalculates which dependencies it needs. For removal, CloakTools rechecks the list when you confirm and uninstalls only the reviewed names.
+
+In **Cleanup → Storage breakdown**, choose **View…** to see Homebrew’s measured package files, an estimate for cache cleanup, and packages ranked by size. Click a package to open its details and see installed formula dependents. Cask sizes reflect files Homebrew measures in its Caskroom. Preview cache cleanup separately before deleting anything.
+
+Choose **Security advisories → Check…** for an online OSV check of installed formulae. Expand a formula to read its advisories and severity. If the local catalog offers an eligible update, **Update & Recheck** updates that formula and checks the installation again. Pinned formulae stay pinned. Expand **Incomplete coverage** to see skipped formulae or entries assessed using a current recipe. Casks are outside the scan. [Homebrew advisory coverage](https://docs.brew.sh/Homebrew-Vulnerability-Management)
+
+**Brewfile → Export…** saves requested formulae, installed casks and taps to a portable package list. On another Mac, choose **Import…**, review **To add** and **Already on this Mac**, then add the missing items. Import accepts quoted `brew`, `cask` and `tap` entries and comments. It reports unsupported entries, package options or Ruby expressions before making changes. If a restore stops partway through, importing the file again compares it against the current installation.
+
+Expand **Background services** to view services available to your Homebrew user. Choose **Manage** beside a service to start, stop or restart it. Starting or restarting registers it for login, and stopping unregisters it. [Homebrew command reference](https://docs.brew.sh/Manpage)
 
 ## JSON and Base64
 
@@ -208,6 +230,14 @@ The source build offers these workflows in **Finder Tools**, the **File** menu a
 - **Compare Two Folders…** compares two selected folders directly. From one folder, choose **Compare with Another Folder** and pick the second. In the Workbench you can pick the folders separately, including folders on different volumes. The review lists missing entries, different types and changed contents by relative path. It includes hidden items, packages, file data, resource forks and symbolic-link targets. Permissions, dates and other extended attributes are outside the comparison. Use the reveal link for either available side, or **Compare Again** after making changes. An incomplete scan reports an error.
 
 Folder outputs use an available numbered name if the requested name already exists.
+
+### Smart Rename with Apple Intelligence
+
+In the development build, select 1–32 regular files in the **CloakTools Files** workspace and right-click **Smart Rename…**. In other accessible folders use **Services → Smart Rename with CloakTools**. You can also choose files from **Finder Tools → Smart Rename** in the app.
+
+Choose **Suggest Names** to use Apple Intelligence on this Mac. You can enter a naming style such as “short names with hyphens.” The model uses the filename and, when available, a small image preview, an excerpt of text, or first-page PDF text. Other formats use the filename. If Apple Intelligence is off or its model is unavailable, the review explains why and supports manual edits.
+
+Review the proposed names, edit any stem, and uncheck files to skip. Conflicting suggestions receive numbers during preview. **Rename** changes the checked files in place and keeps their extensions. A changed source or an occupied name gets a row-level error. Completed moves stay marked, so you can correct the remaining names and retry. Closing before Rename discards the draft.
 
 ## Related file sets and folder templates
 

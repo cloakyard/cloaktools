@@ -1,6 +1,6 @@
 # Privacy policy
 
-**CloakTools · Updated 24 November 2026**
+**CloakTools · Updated 4 December 2026**
 
 CloakTools is a local Mac toolkit with no app-operated accounts, advertising, analytics, telemetry or automatic crash-report uploads. Update checks and downloads are off by default and can be managed in About.
 
@@ -130,7 +130,11 @@ Pinned destination names/identifiers, their order and optional web/email fallbac
 
 ## Network and diagnostics
 
-CloakTools sends no analytics or crash reports and uses no ads or cloud processing. User-invoked website links open in an external app.
+CloakTools sends no analytics or crash reports and uses no ads or cloud file processing. User-invoked website links open in an external app.
+
+In development builds, opening Homebrew runs the installed package manager to read available upgrades and user services. Homebrew can contact configured sources for metadata and package downloads. Package search and Brewfile comparison happen on your Mac. Homebrew can download its command index for a local command-name lookup. For eligible signed installer casks, macOS handles administrator authentication. CloakTools receives the installer result. Guided package removal checks the Mac’s package receipt database and the contents of the reviewed app or JDK. A vendor handoff opens the declared graphical installer or uninstaller. Returning to the app checks local receipts and app registrations. Visit Developer opens the cask’s homepage in your browser. Keeping an unused formula changes its local installation record. Update receipts stay in memory. Export writes package names and tap sources to the file you choose. Confirming a restore adds the missing items shown in the review. Installing, updating, removing packages and confirming cleanup change your Homebrew installation. Starting or restarting a service also configures it to launch at login. CloakTools disables Homebrew analytics for its commands and keeps command output in memory. Download Installer opens the official Homebrew package download on GitHub in your browser.
+
+Storage breakdown uses Homebrew’s local size report and cleanup preview. Choosing **Check** under Security advisories asks Homebrew to send formula source identifiers and versions or revisions to OSV.dev. Homebrew may also contact GitHub to verify fixes. **Update & Recheck** repeats the lookup after the update attempt. CloakTools keeps the report in memory.
 
 Sparkle 2 checks for updates only when you choose Check for Updates or enable automatic checks in About settings. Automatic checks and automatic downloads are off by default. The app contacts its Cloakyard website for a signed update feed and GitHub Releases (including its asset delivery hosts) for update downloads. These providers receive ordinary request data such as your IP address, requested resource and the app/updater version in the user agent. No system profile, analytics, files or app activity are uploaded. Preferences and the last check time are stored locally. Downloads are signature-verified before extraction; optional automatic installation happens when the app quits.
 

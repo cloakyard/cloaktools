@@ -34,8 +34,7 @@ final class ExampleCopyOperation: Identifiable {
                 model.prepared = prepared; model.name = prepared.suggestedName
             }
         }
-        if let window = NSApp.keyWindow { panel.beginSheetModal(for: window, completionHandler: completion) }
-        else { panel.begin(completionHandler: completion) }
+        panel.present(completion: completion)
     }
     func copy() {
         guard let prepared, !busy else { return }
@@ -58,8 +57,7 @@ final class ExampleCopyOperation: Identifiable {
                 model.savedURL = url; model.showSource = false; model.onSaved?()
             }
         }
-        if let window = NSApp.keyWindow { panel.beginSheetModal(for: window, completionHandler: completion) }
-        else { panel.begin(completionHandler: completion) }
+        panel.present(completion: completion)
     }
     private func start<Value: Sendable>(_ activity: String, work: @escaping @Sendable () throws -> Value, finish: @escaping @MainActor (ExampleCopyOperation, Value) -> Void) {
         cancel(); self.activity = activity; error = nil
@@ -121,7 +119,7 @@ struct ExampleCopyView: View {
                 Text(prepared.format.explanation).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 HStack {
                     Text("Name").foregroundStyle(.secondary)
-                    TextField("Filename without extension", text: $operation.name).textFieldStyle(.roundedBorder).labelsHidden()
+                    TextField("Filename without extension", text: $operation.name).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).labelsHidden()
                     Text(".\(prepared.format.fileExtension)").font(.callout.monospaced()).foregroundStyle(.secondary)
                 }.disabled(operation.busy)
             }
@@ -157,14 +155,14 @@ struct ExampleCopyView: View {
                 }
             }
         }.onExitCommand(perform: dismissal.perform)
-        .padding(20).frame(minWidth: 520, minHeight: 560)
+        .padding(20).frame(minHeight: 560)
     }
     private var preview: some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack {
                 Picker("Preview", selection: $operation.showSource) {
                     Text("Example").tag(false); Text("Source").tag(true)
-                }.pickerStyle(.segmented).labelsHidden().fixedSize().disabled(operation.prepared == nil)
+                }.pickerStyle(.tabs).labelsHidden().fixedSize().disabled(operation.prepared == nil)
                 Spacer()
                 if let prepared = operation.prepared {
                     Text("\((operation.showSource ? prepared.sourceText : prepared.text).utf8.count.formatted()) bytes · Read-only").font(.caption).foregroundStyle(.secondary)
@@ -179,7 +177,7 @@ struct ExampleCopyView: View {
                     }
                 }
                 .background(Color(nsColor: .textBackgroundColor)).clipShape(.rect(cornerRadius: 10))
-                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.separator.opacity(0.6))).frame(minHeight: 130, maxHeight: .infinity)
+                .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.separator.opacity(0.6)) }.frame(minHeight: 130, maxHeight: .infinity)
             Text(operation.prepared?.previewIsTruncated(source: operation.showSource) == true ? "First 65,536 characters · Saving and copying include the full example" : "Compare with Source. Save and Copy always use the example.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }.frame(maxHeight: .infinity)

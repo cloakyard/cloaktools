@@ -104,7 +104,7 @@ final class PDFPagesOperation: Identifiable {
     func chooseDestination() {
         let panel = NSOpenPanel(); panel.title = "Save the organized PDF in…"; panel.prompt = "Choose Folder"
         panel.directoryURL = destination; panel.canChooseFiles = false; panel.canChooseDirectories = true
-        if panel.runModal() == .OK, let folder = panel.url { destination = folder }
+        panel.chooseURL { [self] folder in destination = folder }
     }
     func save() {
         guard !busy, output == nil, let source, includedCount > 0 else { return }
@@ -160,7 +160,7 @@ struct PDFPagesView: View {
                 editor.disabled(operation.busy).frame(minHeight: 200)
                 HStack(spacing: 8) {
                     Text("Name").foregroundStyle(.secondary)
-                    TextField("File name", text: $operation.name).textFieldStyle(.roundedBorder).accessibilityLabel("PDF copy name, without extension")
+                    TextField("File name", text: $operation.name).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).accessibilityLabel("PDF copy name, without extension")
                     Text(".pdf").foregroundStyle(.secondary)
                 }.disabled(operation.busy)
                 DestinationRow(folder: operation.destination, change: operation.chooseDestination).disabled(operation.busy)
@@ -195,7 +195,7 @@ struct PDFPagesView: View {
                         .disabled(operation.source == nil || operation.includedCount == 0 || operation.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
-        }.padding(20).frame(minWidth: 540, minHeight: 520)
+        }.padding(20).frame(minHeight: 520)
             .onChange(of: operation.focusedPageID) { operation.updatePreview() }
     }
     private var selectionControls: some View {
@@ -208,7 +208,7 @@ struct PDFPagesView: View {
                 Button("Reset", action: operation.reset).buttonStyle(.link).help("Restore original order, rotation and all pages")
             }
             HStack(spacing: 8) {
-                TextField("Original pages, e.g. 1, 3–5", text: $operation.range).textFieldStyle(.roundedBorder)
+                TextField("Original pages, e.g. 1, 3–5", text: $operation.range).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle)
                     .accessibilityLabel("Original page numbers to include").onSubmit { operation.applyRange() }
                 Button("Apply", action: operation.applyRange).disabled(operation.range.isEmpty)
             }
@@ -266,7 +266,7 @@ struct PDFPagesView: View {
         }
         .background(Color(nsColor: .controlBackgroundColor), in: .rect(cornerRadius: 12))
         .clipShape(.rect(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.12)))
+        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.12)) }
     }
 }
 

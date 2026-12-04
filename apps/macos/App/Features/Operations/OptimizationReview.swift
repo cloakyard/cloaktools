@@ -117,15 +117,20 @@ final class OptimizationReview {
         } catch { task.error = error.localizedDescription }
     }
 
-    func chooseFiles() { add(Self.pickFiles()) }
+    func chooseFiles() { Self.pickFiles(selected: addSelectedFiles) }
 
-    static func pickFiles() -> [URL] {
+    func addSelectedFiles(_ urls: [URL]) {
+        guard !task.busy else { return }
+        add(urls)
+    }
+
+    static func pickFiles(selected: @escaping ([URL]) -> Void) {
         let panel = NSOpenPanel()
         panel.title = "Choose media to optimize"
         panel.prompt = "Add Files"
         panel.allowsMultipleSelection = true
         panel.allowedContentTypes = MediaOptimization.extensions.sorted().compactMap { UTType(filenameExtension: $0) }
-        return panel.runModal() == .OK ? panel.urls : []
+        panel.chooseURLs(selected)
     }
 
     func remove(_ id: UUID) {

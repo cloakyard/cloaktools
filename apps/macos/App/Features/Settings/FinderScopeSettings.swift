@@ -26,13 +26,14 @@ import CloakToolsCore
         let panel = NSOpenPanel(); panel.title = folder == nil ? "Add a Finder folder" : "Renew Finder folder access"
         panel.message = "CloakTools Finder menus will appear in this folder and its subfolders. Each file action still opens a review."
         panel.prompt = "Use Folder"; panel.canChooseFiles = false; panel.canChooseDirectories = true; panel.allowsMultipleSelection = false
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        do {
-            let selected = try FinderFolder.capture(url, id: folder?.id ?? UUID())
-            var current = try store.load()
-            if let index = current.firstIndex(where: { $0.id == selected.id }) { current[index] = selected } else { current.append(selected) }
-            try store.save(current); changed()
-        } catch { self.error = error.localizedDescription }
+        panel.chooseURL { [self] url in
+            do {
+                let selected = try FinderFolder.capture(url, id: folder?.id ?? UUID())
+                var current = try store.load()
+                if let index = current.firstIndex(where: { $0.id == selected.id }) { current[index] = selected } else { current.append(selected) }
+                try store.save(current); changed()
+            } catch { self.error = error.localizedDescription }
+        }
     }
     func remove(_ folder: FinderFolder) {
         guard let store else { return }

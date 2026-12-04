@@ -1,4 +1,5 @@
-import Foundation
+import AppKit
+import SwiftUI
 import CloakToolsCore
 import Testing
 @testable import CloakTools
@@ -45,4 +46,41 @@ import Testing
     operation.draft.security = .open
     #expect(operation.payload == "WIFI:T:nopass;S:Studio\\; Guest;;")
     #expect(WorkbenchTool.matching("vcard", developerEnabled: false).contains(.createQR))
+}
+
+@MainActor @Test func qrWorkspaceRefitsWithoutReplacingTheFocusedTextView() throws {
+    let operation = QRCodeOperation()
+    operation.draft.text = "Scan this text"
+    let workspace = QRCodeWorkspace(operation: operation, reader: QRCodeReadOperation(), close: {})
+    let host = NSHostingView(rootView: workspace)
+    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 660, height: 600),
+                          styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+    window.contentView = host
+    func textView(in view: NSView) -> NSTextView? {
+        if let text = view as? NSTextView { return text }
+        return view.subviews.lazy.compactMap { textView(in: $0) }.first
+    }
+    var original: NSTextView?
+    let selection = NSRange(location: 5, length: 4)
+    for width: CGFloat in [660, 499, 591] {
+        window.setContentSize(NSSize(width: width, height: 600))
+        window.displayIfNeeded()
+        host.layoutSubtreeIfNeeded()
+        let editor = try #require(textView(in: host))
+        if let original {
+            #expect(editor === original && editor.selectedRange() == selection)
+            #expect(window.firstResponder === editor)
+        } else {
+            original = editor
+            window.makeFirstResponder(editor)
+            editor.setSelectedRange(selection)
+        }
+        #expect(host.bounds.width == width)
+        let rect = editor.convert(editor.bounds, to: host)
+        #expect(rect.minX >= 0 && rect.maxX <= width && rect.width > 0)
+    }
+    let standalone = QRCodeWindow(operation: operation, reader: QRCodeReadOperation())
+    let panel = try #require(standalone.window)
+    #expect(panel.contentMinSize == NSSize(width: 600, height: 560))
+    #expect(panel.contentView?.bounds.width == 660)
 }

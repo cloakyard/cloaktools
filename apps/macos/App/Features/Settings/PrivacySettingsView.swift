@@ -10,7 +10,7 @@ struct PrivacySettingsView: View {
                         .symbolRenderingMode(.hierarchical).foregroundStyle(.tint).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Privacy Policy").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                        Text("Updated 24 November 2026").font(.callout).foregroundStyle(.secondary)
+                        Text("Updated 4 December 2026").font(.callout).foregroundStyle(.secondary)
                     }
                 }
                 VStack(alignment: .leading, spacing: 12) {
@@ -62,6 +62,7 @@ struct PrivacySettingsView: View {
                 """)
             }
             policySection("Finder Tools") {
+                Text("Smart Rename uses the on-device Apple Intelligence model. Filenames, naming instructions, image previews and text excerpts stay in the current review. Confirming Rename changes the selected names in their folders.")
                 Text("Folder comparison reads both selected trees, including hidden files. Sharing collections keep paths in memory while open. Saved copies can retain personal metadata. Saving a folder structure as a file set stores the selected relative folder names in your Library.")
             }
             policySection("Links and Permissions") {
@@ -76,6 +77,7 @@ struct PrivacySettingsView: View {
             }
             policySection("Updates") {
                 Text(UpdatePrivacyCopy.details)
+                Text("Homebrew can contact configured sources for metadata and downloads. Brewfile export writes package names and tap sources to the file you choose. Import compares that file locally before you approve changes. Starting or restarting a service also configures it to launch at login. An advisory check sends formula sources and versions or revisions to OSV.dev through Homebrew, which may also contact GitHub. Update & Recheck repeats the lookup. Reports stay in memory.")
             }
             policySection("Diagnostics and Removal") {
                 Text("""

@@ -153,9 +153,10 @@ private func file(_ root: URL, _ path: String, _ bytes: String) throws -> URL {
     try fixture { root in
         let a = try folder(root, "A & B"), b = try folder(root, "日本語 #2")
         let photo = try file(root, "25% + &.png", "sample")
-        let intents: [FinderIntent] = [.fit(image: photo), .structure(folder: a), .collect(files: [photo]), .compare(first: a, second: nil), .compare(first: a, second: b)]
+        let intents: [FinderIntent] = [.smartRename(files: [photo, photo.appendingPathExtension("txt")]), .fit(image: photo), .structure(folder: a), .collect(files: [photo]), .compare(first: a, second: nil), .compare(first: a, second: b)]
         for intent in intents { #expect(try FinderIntent(url: intent.url) == intent) }
         for value in ["compare?other=/a", "compare?path=/a&path=/a", "compare?path=/a&path=/b&path=/c", "fit?path=/a&path=/b",
+                      "smart-rename?path=relative", "smart-rename?path=/a&path=/a", "smart-rename?path=/a&name=x",
                       "structure?path=relative", "collect?path=/a&other=/b"] {
             let url = try #require(URL(string: "cloaktools-action://" + value))
             #expect(throws: ToolError.self) { try FinderIntent(url: url) }
@@ -172,8 +173,8 @@ private func file(_ root: URL, _ path: String, _ bytes: String) throws -> URL {
         func actions(_ urls: [URL]) -> [FinderIntent] { FinderIntent.reviewActions(for: urls).map(\.intent) }
         #expect(actions([first]) == [.structure(folder: first), .compare(first: first, second: nil)])
         #expect(actions([first, second]) == [.compare(first: first, second: second)])
-        #expect(actions([image]) == [.fit(image: image), .collect(files: [image])])
-        #expect(actions([note, image]) == [.collect(files: [note, image])])
+        #expect(actions([image]) == [.fit(image: image), .smartRename(files: [image]), .collect(files: [image])])
+        #expect(actions([note, image]) == [.smartRename(files: [note, image]), .collect(files: [note, image])])
         #expect(actions([note, first]).isEmpty)
         #expect(actions([link]).isEmpty)
         #expect(actions(Array(repeating: note, count: 201)).isEmpty)

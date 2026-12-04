@@ -33,13 +33,13 @@ final class FileOperation: Identifiable {
         switch intent {
         case let .create(folder, _), let .templates(folder), let .clipboard(folder): destination = folder
         case let .convert(image): destination = image.deletingLastPathComponent()
-        case .assemble, .copy, .fit, .structure, .collect, .compare: destination = FileManager.default.homeDirectoryForCurrentUser
+        case .assemble, .copy, .fit, .structure, .collect, .smartRename, .compare: destination = FileManager.default.homeDirectoryForCurrentUser
         }
         conversionOptions = preferences.imageConversion
         if case let .image(options) = recipe?.options { conversionOptions = options }
         switch intent {
         case let .create(_, template): selectedTemplateID = TemplateSource.builtIn(template).id
-        case .clipboard, .assemble, .copy, .fit, .structure, .collect, .compare: selectedTemplateID = TemplateSource.builtIn(.text).id
+        case .clipboard, .assemble, .copy, .fit, .structure, .collect, .smartRename, .compare: selectedTemplateID = TemplateSource.builtIn(.text).id
         case .templates: selectedTemplateID = sources.first(where: { if case .custom = $0 { true } else { false } })?.id ?? TemplateSource.builtIn(.text).id
         case .convert: selectedTemplateID = TemplateSource.builtIn(.text).id
         }
@@ -50,7 +50,7 @@ final class FileOperation: Identifiable {
     func chooseDestination() {
         let panel = NSOpenPanel(); panel.title = "Choose output folder"; panel.prompt = "Choose Folder"
         panel.directoryURL = destination; panel.canChooseFiles = false; panel.canChooseDirectories = true
-        if panel.runModal() == .OK, let folder = panel.url { destination = folder; error = nil }
+        panel.chooseURL { [self] folder in destination = folder; error = nil }
     }
     private func prepareImage(_ url: URL) {
         preparing = true
@@ -75,7 +75,7 @@ final class FileOperation: Identifiable {
         let request = CreationRequest(folder: destination, source: source, preferences: preferences, name: name)
         let intent = intent, prepared = preparedImage, options = conversionOptions, folder = destination
         let worker = Task.detached(priority: .userInitiated) {
-            switch intent { case .clipboard, .assemble, .copy, .fit, .structure, .collect, .compare: throw ToolError.invalidRequest; case .create, .templates: return try request.perform(); case .convert: guard let prepared else { throw ToolError.unsupportedImage }; return try ImageConversion.copy(prepared, options: options, in: folder) }
+            switch intent { case .clipboard, .assemble, .copy, .fit, .structure, .collect, .smartRename, .compare: throw ToolError.invalidRequest; case .create, .templates: return try request.perform(); case .convert: guard let prepared else { throw ToolError.unsupportedImage }; return try ImageConversion.copy(prepared, options: options, in: folder) }
         }
         task = worker
         Task { [self] in
@@ -145,7 +145,7 @@ struct OperationView: View {
                                 Text("Name").foregroundStyle(.secondary)
                                 HStack(spacing: 6) {
                                     TextField("Name", text: $operation.name)
-                                        .textFieldStyle(.roundedBorder).focused($nameFocused)
+                                        .textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).focused($nameFocused)
                                         .accessibilityLabel("File name, without extension")
                                     Text(".\(operation.source.fileExtension)").foregroundStyle(.secondary).font(.callout.monospaced())
                                 }

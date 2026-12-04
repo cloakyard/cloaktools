@@ -109,7 +109,7 @@ struct Base64Heading: View {
             DialogHeading(title: "Base64", subtitle: showImages ? "Images, ready to embed or save." : "Encode and decode UTF-8 text.", symbol: showImages ? "photo" : "character.cursor.ibeam")
             Picker("Content", selection: $showImages) {
                 Text("Text").tag(false); Text("Image").tag(true)
-            }.pickerStyle(.segmented).labelsHidden().frame(width: 144)
+            }.pickerStyle(.tabs).labelsHidden().frame(width: 144)
         }
     }
 }
@@ -184,7 +184,7 @@ struct DeveloperTextView: View {
                 }.keyboardShortcut(.return, modifiers: .command).modifier(DialogActionStyle(prominent: true))
                     .disabled(operation.input.isEmpty || operation.running)
             }
-        }.padding(20).frame(minWidth: 520, minHeight: 540)
+        }.padding(20).frame(minHeight: 540)
     }
     private func editor(text: Binding<String>, editable: Bool, placeholder: String, label: String) -> some View {
         PlainTextEditor(text: text, editable: editable, label: label, rejectLargeInput: operation.rejectLargeInput)
@@ -196,7 +196,7 @@ struct DeveloperTextView: View {
             }
             .background(Color(nsColor: .textBackgroundColor))
             .clipShape(.rect(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.separator.opacity(0.6)))
+            .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.separator.opacity(0.6)) }
             .frame(minHeight: 110, maxHeight: .infinity)
     }
 }
@@ -211,7 +211,7 @@ struct PlainTextEditor: NSViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
     func makeNSView(context: Context) -> NSScrollView {
         let scroll = NSScrollView(); scroll.hasVerticalScroller = true; scroll.autohidesScrollers = true; scroll.borderType = .noBorder
-        let view = NSTextView(usingTextLayoutManager: false)
+        let view = NSTextView(usingTextLayoutManager: true)
         view.isEditable = editable; view.isSelectable = true; view.isRichText = false; view.allowsUndo = editable
         view.isAutomaticQuoteSubstitutionEnabled = false; view.isAutomaticDashSubstitutionEnabled = false
         view.isAutomaticTextReplacementEnabled = false; view.isAutomaticSpellingCorrectionEnabled = false
@@ -227,6 +227,7 @@ struct PlainTextEditor: NSViewRepresentable {
         view.textContainer?.containerSize = NSSize(width: 0, height: CGFloat.greatestFiniteMagnitude)
         view.minSize = .zero; view.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         view.setAccessibilityLabel(label); view.string = text; view.delegate = context.coordinator
+        context.coordinator.editor = view
         scroll.documentView = view
         return scroll
     }
@@ -234,12 +235,39 @@ struct PlainTextEditor: NSViewRepresentable {
         context.coordinator.parent = self
         guard let view = scroll.documentView as? NSTextView else { return }
         view.isEditable = editable
+        view.allowsUndo = editable
         view.setAccessibilityLabel(label)
-        if !view.string.utf8.elementsEqual(text.utf8) { view.string = text; view.undoManager?.removeAllActions(); view.scrollRangeToVisible(NSRange(location: 0, length: 0)) }
+        if !view.hasMarkedText(), !view.string.utf8.elementsEqual(text.utf8) { view.string = text; view.undoManager?.removeAllActions(); view.scrollRangeToVisible(NSRange(location: 0, length: 0)) }
     }
-    final class Coordinator: NSObject, NSTextViewDelegate {
+    @MainActor final class Coordinator: NSObject, NSTextViewDelegate {
         var parent: PlainTextEditor
-        init(parent: PlainTextEditor) { self.parent = parent }
+        weak var editor: NSTextView?
+        private let history = UndoManager()
+        private var observations: [NotificationCenter.ObservationToken] = []
+
+        init(parent: PlainTextEditor) {
+            self.parent = parent
+            super.init()
+            // TextKit can replay history without sending textDidChange.
+            let center = NotificationCenter.default
+            observations = [
+                center.addObserver(of: history, for: .didUndoChange) { [weak self] _ in self?.historyChanged() },
+                center.addObserver(of: history, for: .didRedoChange) { [weak self] _ in self?.historyChanged() }
+            ]
+        }
+
+        deinit {
+            for observation in observations { NotificationCenter.default.removeObserver(observation) }
+        }
+
+        func undoManager(for view: NSTextView) -> UndoManager? { history }
+
+        private func historyChanged() {
+            if let editor, !editor.string.utf8.elementsEqual(parent.text.utf8) {
+                parent.text = editor.string
+            }
+        }
+
         func textDidChange(_ notification: Notification) {
             guard let view = notification.object as? NSTextView else { return }
             parent.text = view.string

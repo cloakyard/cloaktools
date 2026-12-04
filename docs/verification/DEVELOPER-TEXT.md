@@ -52,3 +52,5 @@ Screenshots: [desktop guide](../../assets/screenshots/developer-text-guide-deskt
 ## Remaining coverage
 
 The native light appearance was reviewed. The exact minimum window size was not established through the live resize control; minimum-size/localization, spoken VoiceOver, increased contrast, Reduce Transparency and the broader appearance/runtime matrix remain release checks. Size/expansion boundaries were tested in core; sustained large-editor performance and full-result clipboard copying beyond the preview limit were not independently measured. Developer ID signing, notarization and public distribution remain separate release gates.
+
+The macOS 27 update moved this editor to TextKit 2. Hosted tests now check the indentation issue alongside wrapping, composition and undo. [Migration verification](MACOS-27-COMPONENT-AUDIT.md)

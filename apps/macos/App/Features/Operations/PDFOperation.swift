@@ -54,7 +54,7 @@ final class PDFOperation: Identifiable {
     }
     func chooseFiles() {
         let panel = Self.filePanel()
-        if panel.runModal() == .OK { add(panel.urls) }
+        panel.chooseURLs { [self] urls in add(urls) }
     }
     static func filePanel() -> NSOpenPanel {
         let panel = NSOpenPanel(); panel.title = "Choose PDFs and images"; panel.prompt = "Add Files"
@@ -74,7 +74,7 @@ final class PDFOperation: Identifiable {
     func chooseDestination() {
         let panel = NSOpenPanel(); panel.title = "Save the combined PDF in…"; panel.prompt = "Choose Folder"
         panel.directoryURL = destination; panel.canChooseFiles = false; panel.canChooseDirectories = true
-        if panel.runModal() == .OK, let folder = panel.url {
+        panel.chooseURL { [self] folder in
             destination = folder
             useFirstSourceFolder = false
         }
@@ -152,7 +152,7 @@ struct PDFOperationView: View {
                     if operation.output == nil {
                         HStack(spacing: 10) {
                             Text("Name").foregroundStyle(.secondary)
-                            TextField("Name", text: $operation.name).textFieldStyle(.roundedBorder).focused($nameFocused).accessibilityLabel("PDF file name, without extension")
+                            TextField("Name", text: $operation.name).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).focused($nameFocused).accessibilityLabel("PDF file name, without extension")
                             Text(".pdf").font(.callout.monospaced()).foregroundStyle(.secondary)
                         }.disabled(operation.busy)
                         VStack(spacing: 0) {
@@ -180,7 +180,7 @@ struct PDFOperationView: View {
                                 Button("Remove File", systemImage: "minus", action: operation.removeSelected).labelStyle(.iconOnly).disabled(operation.selectedID == nil).help("Remove selected file")
                             }.buttonStyle(.borderless).padding(10)
                         }.background(Color(nsColor: .controlBackgroundColor), in: .rect(cornerRadius: 10))
-                            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.primary.opacity(0.1)))
+                            .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.primary.opacity(0.1)) }
                             .disabled(operation.busy)
                         Text("\(operation.items.count) files · \(operation.pageCount) pages. Images fit A4; PDF pages keep their size.").font(.caption).foregroundStyle(.secondary)
                     }

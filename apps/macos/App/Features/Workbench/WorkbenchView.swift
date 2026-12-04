@@ -7,11 +7,12 @@ struct WorkbenchView: View {
     @Bindable var navigation: WorkbenchNavigation
     @Environment(\.openSettings) private var openSettings
     @Environment(\.openWindow) private var openWindow
+    @State private var brewBrowser = HomebrewBrowserState()
     @State private var welcome = false
     @State private var columnVisibility: NavigationSplitViewVisibility = .automatic
     @FocusState private var searchFocused: Bool
     private var otherDrafts: [WorkbenchTool] {
-        WorkbenchTool.allCases.filter { navigation.drafts[$0] != nil && ($0 != navigation.page || navigation.isSearching) }
+        WorkbenchTool.allCases.filter { navigation.drafts[$0] != nil && ($0 != navigation.page?.draftKey || navigation.isSearching) }
     }
     private var categories: [WorkbenchCategory] {
         WorkbenchCategory.visible(developerEnabled: model.preferences.developerToolsEnabled)
@@ -32,7 +33,7 @@ struct WorkbenchView: View {
                     .frame(width: 44, height: 44).accessibilityHidden(true)
                 Text("CloakTools").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
             }
-            SidebarSearchField(query: $navigation.query)
+            WorkbenchSearchField(query: $navigation.query, prompt: "Find a tool")
                 .fixedSize(horizontal: false, vertical: true)
                 .focused($searchFocused)
         }
@@ -55,14 +56,14 @@ struct WorkbenchView: View {
                     ForEach(otherDrafts) { tool in
                         Button { navigation.show(tool, in: categories) } label: {
                             Label {
-                                Text(tool.rawValue).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                                Text(tool.draftTitle).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                             } icon: {
                                 Image(systemName: tool.symbol)
                             }
                             .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading).contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .help("Resume " + tool.rawValue)
+                        .help("Resume " + tool.draftTitle)
                     }
                 }
             }
@@ -145,6 +146,14 @@ struct WorkbenchView: View {
         .onChange(of: model.preferences.developerToolsEnabled) { _, enabled in
             if !enabled { navigation.hideDeveloperCategory() }
         }
+        .alert("Discard this draft?", isPresented: Binding(
+            get: { navigation.discarding != nil }, set: { if !$0 { navigation.discarding = nil } }
+        ), presenting: navigation.discarding) { tool in
+            Button("Keep Editing", role: .cancel) {}
+            Button("Discard Draft", role: .destructive) { navigation.close(tool) }
+        } message: { tool in
+            Text("Your unsaved changes in “\(tool.draftTitle)” will be lost.")
+        }
         .sheet(isPresented: $welcome) { ToolWelcomeView(model: model).interactiveDismissDisabled() }
         .sheet(item: linkSheet) { page in
             if page == .testLink { LinkTester(routing: model.routing) }
@@ -162,6 +171,8 @@ struct WorkbenchView: View {
             } actions: {
                 Button("Clear Search") { navigation.query = ""; searchFocused = true }
             }
+        } else if !navigation.isSearching && navigation.category == .homebrew {
+            HomebrewView(model: model.homebrew, browser: brewBrowser)
         } else {
             Form {
                 if navigation.isSearching {
@@ -182,7 +193,7 @@ struct WorkbenchView: View {
     }
 
     private func toolRow(_ tool: WorkbenchTool, singleResult: Bool = false) -> some View {
-        let resume = navigation.drafts[tool] != nil
+        let resume = navigation.draft(for: tool) != nil
         return Button { launch(tool) } label: {
             HStack(spacing: 12) {
                 Image(systemName: tool.symbol).font(.title3).foregroundStyle(.tint).frame(width: 26)
@@ -208,10 +219,11 @@ struct WorkbenchView: View {
     }
 
     @ViewBuilder private func detail(_ page: WorkbenchTool) -> some View {
-        if let draft = navigation.drafts[page] {
+        if let draft = navigation.draft(for: page) {
             draft.view
         } else {
             switch page {
+            case .homebrew: HomebrewView(model: model.homebrew, browser: brewBrowser)
             case .templates: SavedTemplatesView(model: model)
             case .savedSets: Form { FileSetSection(model: model) }.formStyle(.grouped)
             case .presets: Form { FolderPresetSection(model: model) }.formStyle(.grouped)
@@ -227,9 +239,13 @@ struct WorkbenchView: View {
     }
 
     private func launch(_ tool: WorkbenchTool) {
-        if navigation.drafts[tool] != nil { navigation.show(tool); return }
+        if navigation.draft(for: tool) != nil && tool.draftKey != .createQR {
+            navigation.show(tool)
+            return
+        }
         switch tool {
         case .structure: model.chooseStructure()
+        case .smartRename: model.chooseSmartRenameFiles()
         case .collect: model.collectForSharing([])
         case .compare: model.chooseComparison()
         case .newFile: model.chooseCreationFolder()
@@ -255,36 +271,7 @@ struct WorkbenchView: View {
         case .folderRules: settings(.general)
         case .linkSettings: settings(.openWith)
         case .languageSettings: settings(.developer)
-        case .templates, .savedSets, .presets, .recipes, .openLink, .testLink: navigation.show(tool)
+        case .homebrew, .templates, .savedSets, .presets, .recipes, .openLink, .testLink: navigation.show(tool)
         }
-    }
-}
-
-private struct SidebarSearchField: NSViewRepresentable {
-    @Binding var query: String
-
-    func makeCoordinator() -> Coordinator { Coordinator(query: $query) }
-
-    func makeNSView(context: Context) -> NSSearchField {
-        let field = NSSearchField()
-        field.placeholderString = "Find a tool"
-        field.setAccessibilityLabel("Find a tool")
-        field.controlSize = .large
-        field.sendsSearchStringImmediately = true
-        field.target = context.coordinator
-        field.action = #selector(Coordinator.searchChanged(_:))
-        field.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        return field
-    }
-
-    func updateNSView(_ field: NSSearchField, context: Context) {
-        if field.stringValue != query { field.stringValue = query }
-    }
-
-    @MainActor final class Coordinator: NSObject {
-        @Binding var query: String
-        init(query: Binding<String>) { _query = query }
-
-        @objc func searchChanged(_ field: NSSearchField) { query = field.stringValue }
     }
 }

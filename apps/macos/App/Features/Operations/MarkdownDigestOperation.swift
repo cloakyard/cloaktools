@@ -40,8 +40,7 @@ final class MarkdownDigestOperation: Identifiable {
                 model.selectedID = files.last?.id; model.showDigest = false
             }
         }
-        if let window = NSApp.keyWindow { panel.beginSheetModal(for: window, completionHandler: completion) }
-        else { panel.begin(completionHandler: completion) }
+        panel.present(completion: completion)
     }
     func move(_ offset: Int) {
         guard !busy, let index = selectedIndex, files.indices.contains(index + offset) else { return }
@@ -77,8 +76,7 @@ final class MarkdownDigestOperation: Identifiable {
             guard response == .OK, let folder = panel.url, let self, self.revision == revision else { return }
             self.start("Saving digest…", work: { try MarkdownDigest.save(prepared, in: folder) }) { model, url in model.savedURL = url; model.showDigest = true; model.onSaved?() }
         }
-        if let window = NSApp.keyWindow { panel.beginSheetModal(for: window, completionHandler: completion) }
-        else { panel.begin(completionHandler: completion) }
+        panel.present(completion: completion)
     }
     private func start<Value: Sendable>(_ activity: String, work: @escaping @Sendable () throws -> Value, finish: @escaping @MainActor (MarkdownDigestOperation, Value) -> Void) {
         cancel(); self.activity = activity; error = nil
@@ -128,7 +126,7 @@ struct MarkdownDigestView: View {
             DialogHeading(title: "Markdown digest", subtitle: "Selected text files. One document.", symbol: "doc.text")
             HStack(spacing: 10) {
                 Text("Name").foregroundStyle(.secondary)
-                TextField("Digest name", text: $operation.name).textFieldStyle(.roundedBorder).labelsHidden()
+                TextField("Digest name", text: $operation.name).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).labelsHidden()
                 Text(".md").font(.callout.monospaced()).foregroundStyle(.secondary)
             }.disabled(operation.busy)
             fileList
@@ -162,7 +160,7 @@ struct MarkdownDigestView: View {
                 }
             }
         }.onExitCommand(perform: dismissal.perform)
-        .padding(20).frame(minWidth: 560, minHeight: 600)
+        .padding(20).frame(minHeight: 600)
     }
     private var fileList: some View {
         VStack(spacing: 0) {
@@ -199,7 +197,7 @@ struct MarkdownDigestView: View {
                 }.buttonStyle(.borderless).padding(10)
             }
         }.background(Color(nsColor: .controlBackgroundColor), in: .rect(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.separator.opacity(0.6))).disabled(operation.busy)
+            .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.separator.opacity(0.6)) }.disabled(operation.busy)
     }
     private var preview: some View {
         VStack(alignment: .leading, spacing: 7) {
@@ -207,7 +205,7 @@ struct MarkdownDigestView: View {
                 Picker("Preview", selection: $operation.showDigest) {
                     Text("File").tag(false)
                     Text("Digest").tag(true).disabled(operation.prepared == nil)
-                }.pickerStyle(.segmented).labelsHidden().fixedSize().disabled(operation.prepared == nil)
+                }.pickerStyle(.tabs).labelsHidden().fixedSize().disabled(operation.prepared == nil)
                 Spacer()
                 Text(operation.showDigest ? "\(operation.prepared?.byteCount.formatted() ?? "0") bytes · Markdown" : operation.selectedFile?.name ?? "Read-only preview")
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
@@ -221,7 +219,7 @@ struct MarkdownDigestView: View {
                     }
                 }
                 .background(Color(nsColor: .textBackgroundColor)).clipShape(.rect(cornerRadius: 10))
-                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.separator.opacity(0.6))).frame(minHeight: 120, maxHeight: .infinity)
+                .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.separator.opacity(0.6)) }.frame(minHeight: 120, maxHeight: .infinity)
             Text((operation.showDigest ? operation.prepared?.previewIsTruncated : operation.selectedFile?.previewIsTruncated) == true
                  ? "First 65,536 characters · Copy and Save include the full digest"
                  : operation.prepared == nil ? "Reorder or remove files, then preview the digest before saving." : "Save and Copy use the digest. File headings include names only.")

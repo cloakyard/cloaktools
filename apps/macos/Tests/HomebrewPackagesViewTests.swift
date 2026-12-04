@@ -1,0 +1,48 @@
+import AppKit
+import CloakToolsCore
+import SwiftUI
+import Testing
+@testable import CloakTools
+
+@MainActor @Test func packageTypeAndEmptyResultsKeepSearchAndFilterInPlace() async throws {
+    let model = HomebrewModel(locate: { URL(fileURLWithPath: "/fixture/bin/brew") }) { command, _ in
+        switch command {
+        case .outdated: #"{"formulae":[],"casks":[]}"#
+        case .installed(.formula), .available(.formula): "demo"
+        default: ""
+        }
+    }
+    await model.open()
+    await model.perform(.packages)
+    func browser(_ kind: BrewPackageKind?, query: String = "") -> some View {
+        HomebrewPackagesView(model: model, query: .constant(query), kind: .constant(kind), searchRequest: 0)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+    let host = NSHostingView(rootView: browser(nil))
+    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 360),
+                          styleMask: .borderless, backing: .buffered, defer: false)
+    window.contentView = host
+
+    func control<T: NSView>(_ type: T.Type, in view: NSView) -> T? {
+        if let match = view as? T { return match }
+        for child in view.subviews {
+            if let match = control(type, in: child) { return match }
+        }
+        return nil
+    }
+
+    var initialFrames: [NSRect]?
+    let states: [(BrewPackageKind?, String, Int)] = [(nil, "", 0), (.formula, "", 1), (.cask, "", 2), (nil, "missing package", 0)]
+    for (kind, query, index) in states {
+        host.rootView = browser(kind, query: query)
+        window.displayIfNeeded()
+        host.layoutSubtreeIfNeeded()
+        let search = try #require(control(NSSearchField.self, in: host))
+        let filter = try #require(control(NSPopUpButton.self, in: host))
+        let frames = [search.convert(search.bounds, to: host), filter.convert(filter.bounds, to: host)]
+        #expect(filter.indexOfSelectedItem == index)
+        #expect(frames.allSatisfy { $0.width > 0 && $0.height > 0 })
+        if let initialFrames { #expect(frames == initialFrames) }
+        else { initialFrames = frames }
+    }
+}

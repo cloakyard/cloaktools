@@ -15,7 +15,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/workbench-dark.png">
-    <img src="assets/screenshots/workbench-light.png" alt="CloakTools Workbench showing Finder Tools, tool search and Settings in the sidebar." width="800">
+    <img src="assets/screenshots/workbench-light.png" alt="CloakTools Workbench showing Homebrew search results for git alongside the tool categories." width="800">
   </picture>
 </p>
 
@@ -41,6 +41,10 @@ The [public beta](https://github.com/cloakyard/cloaktools/releases/tag/v0.7.0-be
 
 The 0.7.0 beta adds **Generate Subtitles** for reviewed, multilingual SRT files, **Optimize Media** for mixed batches and an optional menu-bar launcher. See the [Clop parity record](docs/verification/CLOP-PARITY.md) for tested workflows and remaining gaps.
 
+The development build adds **Smart Rename** to the Finder context menu. Select files, review on-device Apple Intelligence suggestions, then apply the names in place. [Smart Rename guide](docs/USAGE.md#smart-rename-with-apple-intelligence)
+
+The development Workbench also includes **Homebrew**. Open it to get the official macOS installer, search for and install packages, uninstall a selected formula or cask, update eligible packages, review storage and cleanup, or check installed formulae for security advisories. [Homebrew guide](docs/USAGE.md#homebrew)
+
 ### Current boundaries
 
 Shortcuts actions and additional Finder-folder configuration are implemented, but execution needs a matching team signing identity and further live verification. Signing and notarization are deferred. Verified Edge/profile routing, spoken VoiceOver, macOS 27.0 runtime acceptance and broader installer/filesystem/codec coverage remain open. See the [roadmap](docs/ROADMAP.md) and [native feature verification](docs/verification/NATIVE-FEATURE-AUDIT.md).
@@ -55,7 +59,7 @@ If a destination app or default change is unavailable, use **Settings → Links 
 
 ## Privacy
 
-No accounts, analytics, cloud processing, link prefetch or browsing-history persistence. Processing and settings stay local. Sparkle update checks/downloads are manual unless you enable them in About. See [update publishing](docs/UPDATES.md). Cloud-managed folders and chosen destination apps follow their own policies. Manual exports publish reviewed new copies. The app can also optimize newly copied images or apply a saved recipe to new files in folders you choose. Both automations start off. Read [Privacy](PRIVACY.md) and [Security](SECURITY.md) for exact storage and reporting boundaries.
+No accounts, analytics, cloud file processing, link prefetch or browsing-history persistence. Files and settings stay local. Optional Homebrew advisory checks look up formula sources and versions with OSV. Sparkle update checks/downloads are manual unless you enable them in About. See [update publishing](docs/UPDATES.md). Cloud-managed folders and chosen destination apps follow their own policies. Manual exports publish reviewed new copies. The app can also optimize newly copied images or apply a saved recipe to new files in folders you choose. Both automations start off. Read [Privacy](PRIVACY.md) and [Security](SECURITY.md) for exact storage and reporting boundaries.
 
 ## Getting started
 
@@ -106,9 +110,9 @@ The static website lives in [`apps/site`](apps/site/README.md), with its own ins
 
 ## Design and assets
 
-The website follows the complete portable [Air contract and product appendix](apps/site/DESIGN.md), with a pinned local Air 1.8.6 bundle. [Native design](NATIVE_DESIGN.md) preserves SwiftUI, SF Symbols and macOS conventions.
+The website follows the complete portable [Air contract and product appendix](apps/site/DESIGN.md), with a pinned local Air 1.8.9 bundle. [Native design](NATIVE_DESIGN.md) preserves SwiftUI, SF Symbols and macOS conventions.
 
-[Asset documentation](assets/README.md) owns the editable Icon Composer source, circular web mark, actual light/dark app captures and shared Air social card. The unique finite animation fans three documents into a tool tray, with a static fallback and deliberate replay. Social metadata uses the same 1200 × 630 card recipe as CloakDrop and CloakRoll.
+[Asset documentation](assets/README.md) owns the editable Icon Composer source, circular web mark, actual light/dark app captures and shared Air social card. On the landing page, a template, a pair of photo slides and a routed link fan onto an open frosted work tray with cobalt etching. The Finder chapters follow each file through creation, image preparation or link routing. Social metadata uses the same 1200 × 630 card recipe as CloakDrop and CloakRoll.
 
 ## Project structure
 

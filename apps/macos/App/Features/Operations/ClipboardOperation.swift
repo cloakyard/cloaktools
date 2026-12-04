@@ -58,7 +58,7 @@ final class ClipboardOperation: Identifiable {
     func chooseDestination() {
         let panel = NSOpenPanel(); panel.title = "Choose output folder"; panel.prompt = "Choose Folder"
         panel.directoryURL = destination; panel.canChooseFiles = false; panel.canChooseDirectories = true
-        if panel.runModal() == .OK, let folder = panel.url { destination = folder; error = nil }
+        panel.chooseURL { [self] folder in destination = folder; error = nil }
     }
     func cancel() { guard busy else { return }; stopping = true; preparation?.cancel(); publication?.cancel() }
 }
@@ -95,7 +95,7 @@ struct ClipboardView: View {
                     if let document = operation.document {
                         HStack(spacing: 12) {
                             Text("Name").foregroundStyle(.secondary)
-                            TextField("Name", text: $operation.name).textFieldStyle(.roundedBorder).focused($nameFocused)
+                            TextField("Name", text: $operation.name).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).focused($nameFocused)
                                 .accessibilityLabel("File name, without extension")
                             Text(".\(document.fileExtension)").font(.callout.monospaced()).foregroundStyle(.secondary)
                         }.disabled(operation.busy || operation.output != nil)
