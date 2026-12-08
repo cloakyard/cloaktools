@@ -22,12 +22,14 @@ struct DialogHeading: View {
             }
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.system(size: 19, weight: .semibold))
+                Text(title).font(.title2.weight(.semibold))
                 Text(subtitle).font(.callout).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -173,7 +175,7 @@ struct InlineActionButton: View {
     }
 }
 
-private struct InlineActionIcon: View {
+struct InlineActionIcon: View {
     let systemImage: String
 
     var body: some View {
@@ -220,6 +222,19 @@ struct DialogActionStyle: ViewModifier {
     }
 }
 
+/// Use inside an existing scroll view or form without adding another scroll region.
+struct InlineError: View {
+    let message: String
+
+    var body: some View {
+        Label(message, systemImage: "exclamationmark.triangle")
+            .font(.callout).foregroundStyle(.red)
+            .fixedSize(horizontal: false, vertical: true)
+            .textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 /// Keep status adjacent to the action, even when the editable content scrolls.
 struct OperationFeedback: View {
     var activity: String? = nil
@@ -239,9 +254,7 @@ struct OperationFeedback: View {
         }
         if let error {
             ScrollView {
-                Label(error, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.red)
-                    .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                InlineError(message: error)
             }.frame(maxHeight: 76).fixedSize(horizontal: false, vertical: true)
         }
     }

@@ -114,3 +114,17 @@ Debug and Release builds passed. The installed Release showed Adopt Apps beside 
 In the installed Release, a search with one installed cask and five available packages showed a trash icon and five aligned download icons. The accessibility tree named each action, package and type. Clearing search restored the installed list. The Adopt Apps icon beside Refresh opened the matching sheet and Close returned to Packages. No packages were changed. The live catalog had no outstanding updates, so the individual update icon was checked in the hosted test.
 
 Debug and Release built successfully. All 272 core and 74 hosted tests passed. The new hosted check verifies that install, uninstall, review, update and keep use distinct available SF Symbols, name the package and have equal fitting sizes with at least a 28 pt target. Spoken VoiceOver was not tested.
+
+## Installed apps and App Management · 8 December 2026
+
+The Apps tab supersedes the earlier Adopt Apps sheet in Packages. Compared the local Updatest 3.1.2 source menu and row actions with Homebrew’s installed cask records. CloakTools labels managed copies by their exact target paths. Can Adopt is limited to candidates supported by the existing verification and installation checks.
+
+In the installed Release on macOS 27, All Apps showed 110 local apps, Homebrew showed 13 and Can Adopt showed 11. Verified the toolbar, app icons, versions and trailing actions in dark appearance. Command-F found a candidate. The plus opened the correct path, cask link and versions. App Management opened the corresponding pane in System Settings. Escape returned to the filtered list. Clearing search preserved the source filter. A managed app’s info button opened package details with its homepage. Returning to All Apps restored the count.
+
+Debug and Release builds passed. The core suite passed 274 tests and the hosted suite passed 76. Coverage includes nested applications, embedded helpers, symbolic links, duplicate names, source filtering, recognition of a denied app operation, version mismatch guidance, a missing receipt and a successful retry. The disposable Homebrew fixture injected an operation denial after linking the app, verified the original inode and contents and absence of an installed receipt, then retried successfully. No personal app was adopted or privacy setting changed. A live macOS authorization and spoken VoiceOver were not exercised.
+
+### Adoption with existing permissions · 8 December 2026
+
+After App Management was enabled, a live retry still failed during a recursive group change. All entries already had Homebrew’s expected group and modes. The corrected runner checks the entire tree without following links. When no changes are needed it uses Homebrew’s underlying adoption phase for the reviewed app. Otherwise it retains Homebrew’s standard app permission handling.
+
+The disposable fixture verified a writable file, a group mismatch, an external symlink, denial and retry. The installed Release then successfully adopted the existing Updatest 3.1.2 bundle. The Apps row switched to Homebrew details. Homebrew listed the correct version, recorded installation on request and linked the original bundle. A before-and-after digest of paths, file identities, ownership, modes, symlink destinations and file contents matched. Deep signature verification passed. Debug and Release builds, all 274 core tests and 76 hosted tests passed.

@@ -27,11 +27,14 @@ final class CopyOperation: Identifiable {
         do { content = try selection.text(as: format) }
         catch { content = ""; self.error = error.localizedDescription }
     }
-    func copy() {
-        guard !content.isEmpty, error == nil else { return }
+    var canCopy: Bool { !content.isEmpty }
+
+    func copy(to clipboard: NSPasteboard = .general) {
+        guard canCopy else { return }
+        copied = false
+        error = nil
         let item = NSPasteboardItem()
         guard item.setString(content, forType: .string) else { error = "macOS could not prepare the text for copying."; return }
-        let clipboard = NSPasteboard.general
         clipboard.clearContents()
         guard clipboard.writeObjects([item]) else { error = "macOS could not write to the clipboard. Try copying again."; return }
         copied = true
@@ -87,15 +90,16 @@ struct CopyOperationView: View {
                         AppModel.shared.presentFileList(files)
                     }.buttonStyle(.link)
                     if operation.copied { Label("Copied to clipboard.", systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
-                    if let error = operation.error { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red).font(.callout) }
+                    if let error = operation.error { InlineError(message: error) }
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }.scrollBounceBehavior(.basedOnSize)
             if !operation.copied { Text("Replaces current clipboard.").font(.caption).foregroundStyle(.secondary) }
             DialogFooter {
                 Button("Close", action: close).keyboardShortcut(.cancelAction).modifier(DialogActionStyle())
             } actions: {
-                Button(operation.copyTitle, action: operation.copy).keyboardShortcut(.defaultAction).modifier(DialogActionStyle(prominent: true))
-                    .disabled(operation.content.isEmpty || operation.error != nil)
+                Button(operation.copyTitle) { operation.copy() }
+                    .keyboardShortcut(.defaultAction).modifier(DialogActionStyle(prominent: true))
+                    .disabled(!operation.canCopy)
             }
         }.padding(20).frame(minWidth: 420, minHeight: 360)
     }

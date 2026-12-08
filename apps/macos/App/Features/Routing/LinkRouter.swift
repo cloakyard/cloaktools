@@ -182,9 +182,7 @@ struct LinkChooser: View {
                     Spacer()
                 }
             }
-            if let error = router.error {
-                ScrollView { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red).font(.callout) }.frame(maxHeight: 60)
-            }
+            OperationFeedback(error: router.error)
             DialogFooter {
                 Button("Cancel", role: .cancel, action: router.finish).keyboardShortcut(.cancelAction).modifier(DialogActionStyle())
             } actions: {

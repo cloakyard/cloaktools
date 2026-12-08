@@ -26,7 +26,7 @@ struct TemplateDetails: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }.frame(height: 140).modifier(DialogCard())
             if String(decoding: template.content, as: UTF8.self).count > 4096 { Text("Preview is limited to 4,096 characters. The full saved content is used.").font(.caption).foregroundStyle(.secondary) }
-            if let error { Text(error).foregroundStyle(.red) }
+            OperationFeedback(error: error)
             DialogFooter {
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction).modifier(DialogActionStyle())
             } actions: {
@@ -38,6 +38,8 @@ struct TemplateDetails: View {
                 }.keyboardShortcut(.defaultAction).modifier(DialogActionStyle(prominent: true))
                     .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || filename.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
-        }.padding(24).frame(width: 460)
+        }.padding(20).frame(width: 460)
+            .onChange(of: title) { error = nil }
+            .onChange(of: filename) { error = nil }
     }
 }

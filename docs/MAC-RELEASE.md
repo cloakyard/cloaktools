@@ -24,7 +24,7 @@ scripts/dmg/make-dmg.sh build/Verify/Build/Products/Release/CloakTools.app build
 
 The packager mounts its read-only output and verifies the signed app against its source, the Applications link, the guide, the artwork and the Finder window layout. Choose a new output filename each time. `DMG_PYTHON` can point to an existing environment with the pinned packaging tools.
 
-The masthead uses the [fixed light Cloakyard mark](../apps/macos/scripts/dmg/cloakyard-mark.svg). Finder draws the draggable app and the Applications shortcut. The [guide source](../apps/macos/scripts/dmg/install-guide.svg) supplies the folded paper icon attached to the actual `Install Guide.txt` file. The packager checks the mounted file’s custom-icon flag and compares its resource fork to the staged guide. Regenerate the static Air artwork with `swift apps/macos/scripts/dmg/background.swift assets/dmg/background.png` from the repository root; the output is a 1520 × 1140 bitmap at 144 dpi. Validate the icon and layout by opening the new local image in Finder.
+The masthead uses the [fixed light Cloakyard mark](../apps/macos/scripts/dmg/cloakyard-light.webp). Finder draws the draggable app and the Applications shortcut. The [guide source](../apps/macos/scripts/dmg/install-guide.svg) supplies the folded paper icon attached to the actual `Install Guide.txt` file. The packager checks the mounted file’s custom-icon flag and compares its resource fork to the staged guide. Regenerate the static Air artwork with `swift apps/macos/scripts/dmg/background.swift assets/dmg/background.png` from the repository root; the output is a 1520 × 1140 bitmap at 144 dpi. Validate the icon and layout by opening the new local image in Finder.
 
 ## Developer ID after enrollment
 

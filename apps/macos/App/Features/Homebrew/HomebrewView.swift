@@ -3,8 +3,10 @@ import SwiftUI
 
 @MainActor @Observable
 final class HomebrewBrowserState {
-    enum Page { case maintenance, packages }
+    enum Page { case maintenance, apps, packages }
     var page = Page.maintenance
+    var appQuery = ""
+    var appSource: BrewLocalApp.Source?
     var query = ""
     var searchRequest = 0
     var kind: BrewPackageKind?
@@ -24,6 +26,9 @@ struct HomebrewView: View {
             if model.executable != nil {
                 if browser.page == .maintenance {
                     installed
+                } else if browser.page == .apps {
+                    BrewAppsView(model: model, browser: browser)
+                        .focusedSceneValue(\.packageBrowser, browser)
                 } else {
                     HomebrewPackagesView(model: model, query: $browser.query, kind: $browser.kind, searchRequest: browser.searchRequest)
                         .focusedSceneValue(\.packageBrowser, browser)
@@ -47,6 +52,7 @@ struct HomebrewView: View {
                 ToolbarItem(placement: .principal) {
                     Picker("Homebrew section", selection: $browser.page) {
                         Text("Maintenance").tag(HomebrewBrowserState.Page.maintenance)
+                        Text("Apps").tag(HomebrewBrowserState.Page.apps)
                         Text("Packages").tag(HomebrewBrowserState.Page.packages)
                     }
                     .pickerStyle(.tabs).labelsHidden()
@@ -108,13 +114,13 @@ struct HomebrewView: View {
                         OperationFeedback(activity: model.activityLabel ?? activity.label)
                     } else {
                         HStack {
+                            Button("Check for Updates") { perform(.check) }
+                                .modifier(DialogActionStyle(prominent: !remainingOnly && (model.updates?.availableCount ?? 0) == 0))
                             if remainingOnly {
                                 Button("Review Remaining…") { reviewingRemaining = true }.modifier(DialogActionStyle(prominent: true))
                             } else if (model.updates?.availableCount ?? 0) > 0 {
                                 Button("Update All") { perform(.upgrade) }.modifier(DialogActionStyle(prominent: true))
                             }
-                            Button("Check for Updates") { perform(.check) }
-                                .modifier(DialogActionStyle(prominent: !remainingOnly && (model.updates?.availableCount ?? 0) == 0))
                         }
                         .disabled(model.activity != nil)
                     }

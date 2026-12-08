@@ -11,7 +11,7 @@ struct HomebrewModelTests {
 
     @Test func adoptionChecksInventoryAndMakesTheCaskAvailableForUpdates() async throws {
         let stamp = String(repeating: "b", count: 64)
-        let json = #"[{"filename":"Example.app","scope":"shared","token":"example","installed":"1","version":"1","summary":"Editor","helpers":false,"stamp":"\#(stamp)"}]"#
+        let json = #"{"managed":{},"matches":[{"filename":"Example.app","scope":"shared","token":"example","installed":"1","version":"1","summary":"Editor","helpers":false,"stamp":"\#(stamp)"}]}"#
         var installed = false
         var adoptions = 0
         let model = HomebrewModel(locate: { location }) { command, _ in
@@ -20,10 +20,16 @@ struct HomebrewModelTests {
                 return installed ? #"{"formulae":[],"casks":[{"name":"example","installed_versions":["1"],"current_version":"2"}]}"# : empty
             case .available(.cask): return "example"
             case .installed(.cask): return installed ? "example" : ""
-            case .adoptionCandidates: return json
+            case .appInventory:
+                return installed ? #"{"managed":{"/Applications/Example.app":"example"},"matches":[]}"# : json
             case .adopt:
                 adoptions += 1
-                installed = adoptions > 1
+                if adoptions == 1 {
+                    throw NSError(domain: "Homebrew", code: 1, userInfo: [
+                        NSLocalizedDescriptionKey: "chgrp: /Applications/Example.app/Contents/MacOS: Operation not permitted"
+                    ])
+                }
+                installed = adoptions > 2
                 return ""
             case .install, .uninstall: Issue.record("Adoption must preserve the original app")
             default: break
@@ -32,16 +38,21 @@ struct HomebrewModelTests {
         }
         await model.open()
         await model.perform(.packages)
-        let choices = try await model.adoptionCandidates()
-        let match = try #require(choices.first)
+        let match = try #require(BrewAppInventory(output: json).matches.first)
         await model.perform(.adopt(match))
-        #expect(model.packageFailure != nil && model.packageNotice == nil)
+        #expect(model.appFailure?.needsAppManagement == true)
+        #expect(model.appFailure?.guidance?.contains("App Management") == true)
+        #expect(model.packageFailure == nil && model.canInstall(match.package))
+        #expect(!HomebrewModel.Failure(action: .adopt(match), detail: "Cache: Permission denied").needsAppManagement)
         await model.perform(.adopt(match))
-        #expect(model.catalog?.installed.contains(match.package) == true && model.packageFailure == nil)
-        #expect(model.updates?.casks.first?.name == "example" && model.packageNotice != nil)
-        #expect(try await model.adoptionCandidates().isEmpty)
+        #expect(model.appFailure?.requiresAppRefresh == true && model.appNotice == nil)
+        let mismatch = HomebrewModel.Failure(action: .adopt(match), detail: "The app versions differ.")
+        #expect(mismatch.requiresAppRefresh && mismatch.guidance?.contains("developer") == true)
         await model.perform(.adopt(match))
-        #expect(adoptions == 2)
+        #expect(model.catalog?.installed.contains(match.package) == true && model.appFailure == nil)
+        #expect(model.updates?.casks.first?.name == "example" && model.appNotice != nil)
+        await model.perform(.adopt(match))
+        #expect(adoptions == 3)
     }
 
     @Test func detectsInstallAndRefreshesAfterUpgrade() async {

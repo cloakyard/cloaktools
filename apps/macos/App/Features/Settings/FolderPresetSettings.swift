@@ -9,7 +9,7 @@ struct FolderPresetSection: View {
     var body: some View {
         Section {
             if let error = model.presetError {
-                Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+                InlineError(message: error)
                 Button("Reload Presets", action: model.reloadPresets)
             }
             ForEach(model.visibleFolderPresets) { preset in
@@ -119,6 +119,7 @@ struct FolderPresetEditor: View {
             }
         }.padding(20).frame(width: 480, height: 400)
             .onAppear { titleFocused = true }
+            .onChange(of: draft) { error = nil }
     }
     private func chooseFolder() {
         let panel = NSOpenPanel(); panel.title = "Choose preset folder"; panel.prompt = "Choose Folder"

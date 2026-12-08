@@ -18,7 +18,7 @@ struct BrewReportView: View {
         NavigationStack {
             report
                 .navigationDestination(item: $inspecting) { package in
-                    BrewPackageDetailsView(model: model, package: package) { dismiss() }
+                    BrewPackageDetailsView(model: model, package: package, embeddedInReport: true) { dismiss() }
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                         .navigationTitle("Package Details")
                 }
@@ -38,17 +38,11 @@ struct BrewReportView: View {
             if let activity = model.activity {
                 ProgressView(activity.label).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let failure = model.maintenanceFailure {
-                ContentUnavailableView {
-                    Label(failure.title, systemImage: "exclamationmark.circle")
-                } description: {
-                    ScrollView {
-                        VStack(spacing: 8) {
-                            if let upgradeProblem { Text(upgradeProblem) }
-                            Text(failure.detail)
-                        }
-                        .textSelection(.enabled)
-                    }.frame(maxHeight: 100)
+                VStack(alignment: .leading, spacing: 8) {
+                    if let upgradeProblem { Text(upgradeProblem).font(.callout) }
+                    HomebrewFailureView(failure: failure)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             } else if kind == .storage, let report = model.storage {
                 storage(report)
             } else if kind == .security, let report = model.advisoryReport {

@@ -1,4 +1,5 @@
 import AppKit
+import CloakToolsCore
 import SwiftUI
 import Testing
 @testable import CloakTools
@@ -110,4 +111,18 @@ private final class FooterKeyWindow: NSWindow {
     mount(disabled: true)
     try send("\r", code: 36, modifiers: .command)
     #expect(submissions == 1)
+}
+
+@MainActor @Test func copyCanRetryAfterATransientClipboardError() throws {
+    let file = URL(fileURLWithPath: "/tmp/Example.txt")
+    let operation = CopyOperation(selection: try CopySelection(files: [file]), preferences: Preferences())
+    let board = NSPasteboard.withUniqueName()
+    defer { board.releaseGlobally() }
+    operation.error = "Temporary clipboard error"
+    #expect(operation.canCopy)
+    operation.copy(to: board)
+    #expect(operation.copied && operation.error == nil)
+    #expect(board.string(forType: .string) == file.path)
+    operation.content = ""
+    #expect(!operation.canCopy)
 }

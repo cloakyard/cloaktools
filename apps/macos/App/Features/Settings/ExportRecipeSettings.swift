@@ -10,7 +10,7 @@ struct ExportRecipeSection: View {
     var body: some View {
         Section {
             if let error = model.recipeError {
-                Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+                InlineError(message: error)
                 Button("Reload Recipes", action: model.reloadRecipes)
             }
             if model.exportRecipes.isEmpty {

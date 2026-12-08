@@ -34,7 +34,7 @@ public enum BrewCommand: Equatable, Sendable {
     case replaceInstaller(BrewInstallerPackage, previous: String, stamp: String)
     case vendor(BrewPackageID, version: String, path: String, uninstall: Bool)
     case installForMe(BrewPackageID), previewUninstall(BrewPackageID)
-    case adoptionCandidates, adopt(BrewAdoption)
+    case appInventory, adopt(BrewAdoption)
     case providers(BrewCommandQuery), keepDependency(BrewPackageID), versionInventory
     case available(BrewPackageKind), installed(BrewPackageKind)
     case install(BrewPackageID), uninstall(BrewPackageID)
@@ -45,7 +45,7 @@ public enum BrewCommand: Equatable, Sendable {
 
     private var runner: [String] {
         let resource = switch self {
-        case .adoptionCandidates, .adopt: "BrewAdoption"
+        case .appInventory, .adopt: "BrewAdoption"
         default: "CloakToolsCask"
         }
         return ["ruby", "--", Bundle.module.url(forResource: resource, withExtension: "rb")?.path ?? ""]
@@ -53,7 +53,7 @@ public enum BrewCommand: Equatable, Sendable {
 
     var arguments: [String] {
         switch self {
-        case .adoptionCandidates: return runner + ["list"]
+        case .appInventory: return runner + ["list"]
         case .adopt(let match): return runner + ["adopt", match.package.name, match.scope, match.id]
         case .installedPlan(let p): return runner + ["plan", p.name]
         case .reviewReceipts(let p, let version): return runner + ["review", p.name, version]
@@ -99,7 +99,7 @@ public enum BrewCommand: Equatable, Sendable {
     var usesCaskRunner: Bool {
         switch self {
         case .installedPlan, .reviewReceipts, .removeReceipts, .replaceInstaller, .vendor, .authorizedInstaller,
-             .adoptionCandidates, .adopt: true
+             .appInventory, .adopt: true
         default: false
         }
     }
@@ -121,7 +121,7 @@ public enum BrewCommand: Equatable, Sendable {
     var outputLimit: Int {
         switch self {
         case .versionInventory: 32 * 1024 * 1024
-        case .adoptionCandidates, .advisories, .storageSizes, .outdated, .available, .installed, .info, .dependents, .previewDependencies, .services,
+        case .appInventory, .advisories, .storageSizes, .outdated, .available, .installed, .info, .dependents, .previewDependencies, .services,
              .taps, .exportTaps, .requestedFormulae: 4_194_304
         default: 32_768
         }

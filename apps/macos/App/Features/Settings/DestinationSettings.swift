@@ -13,7 +13,7 @@ struct DestinationSettingsSection: View {
     @State private var available: [LinkRole: Set<String>] = [:]
     var body: some View {
         Section {
-            if let error = routing.destinationError { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
+            if let error = routing.destinationError { InlineError(message: error) }
             ForEach(LinkRole.allCases, id: \.self) { role in
                 HStack(spacing: 10) {
                     Image(systemName: role == .web ? "safari" : "envelope.open").font(.title3).foregroundStyle(.tint).frame(width: 26).accessibilityHidden(true)
@@ -96,7 +96,7 @@ struct DestinationEditor: View {
                 .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.08)) }
             Text("Pins change order only. Other compatible apps stay available. These choices do not change your Mac’s defaults.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            if let error { Text(error).font(.callout).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
+            OperationFeedback(error: error)
             DialogFooter {
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction).modifier(DialogActionStyle())
             } actions: {
@@ -104,6 +104,7 @@ struct DestinationEditor: View {
                     .disabled(observed == nil || draft == observed).modifier(DialogActionStyle(prominent: true))
             }
         }.padding(20).frame(width: 480, height: 480).onAppear(perform: load)
+            .onChange(of: draft) { if observed != nil { error = nil } }
     }
     private var fallbackSelection: Binding<String> {
         .init(get: { draft.fallback?.bundleID ?? "" }, set: { id in

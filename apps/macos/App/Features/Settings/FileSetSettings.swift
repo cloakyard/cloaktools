@@ -7,7 +7,7 @@ struct FileSetSection: View {
     var body: some View {
         Section {
             if let error = model.fileSetError {
-                Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+                InlineError(message: error)
                 Button("Reload File Sets", action: model.reloadFileSets)
             }
             ForEach(model.visibleFileSets) { set in

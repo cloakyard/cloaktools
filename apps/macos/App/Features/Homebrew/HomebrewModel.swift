@@ -24,7 +24,7 @@ final class HomebrewModel {
     enum Action: Equatable {
         case load, check, upgrade, preview, clean, packages, refreshCatalog, storage, advisories
         case install(BrewPackageID), uninstall(BrewPackageID)
-        case adopt(BrewAdoption)
+        case apps, adopt(BrewAdoption)
         case upgradePackage(BrewPackageID), previewDependencies, removeDependencies, keepDependency(BrewPackageID)
         case service(BrewServiceAction, BrewPackageID)
         case importBrewfile(URL), exportBrewfile(URL), restore
@@ -37,7 +37,14 @@ final class HomebrewModel {
             case .importBrewfile, .exportBrewfile, .restore: .brewfile
             case .service: .services
             case .storage, .advisories: .reports
-            case .packages, .refreshCatalog, .install, .uninstall, .adopt: .packages
+            case .packages, .refreshCatalog, .install, .uninstall, .apps, .adopt: .packages
+            }
+        }
+
+        var isAppAction: Bool {
+            switch self {
+            case .apps, .adopt: true
+            default: false
             }
         }
 
@@ -58,6 +65,7 @@ final class HomebrewModel {
             case .upgrade: "Updating packages…"
             case .preview: "Estimating cleanup…"
             case .clean: "Cleaning up…"
+            case .apps: "Matching installed apps with Homebrew…"
             case .packages: "Reading the package catalog…"
             case .refreshCatalog: "Refreshing the Homebrew catalog…"
             case .install(let package): "Installing \(package.name)…"
@@ -80,6 +88,7 @@ final class HomebrewModel {
             case .load: "Couldn’t read the package list."
             case .check: "Couldn’t check for updates."
             case .upgrade: "Homebrew couldn’t finish Update All."
+            case .apps: "Couldn’t check installed apps."
             case .packages: "Couldn’t read the package catalog."
             case .refreshCatalog: "Couldn’t refresh the Homebrew catalog."
             case .install(let package): "Couldn’t install \(package.name)."
@@ -95,7 +104,38 @@ final class HomebrewModel {
         let action: Action
         let detail: String
         var title: String { action.failure }
+        var needsAppManagement: Bool {
+            guard case .adopt(let match) = action else { return false }
+            let text = detail.lowercased()
+            return text.contains("app management") ||
+                ((text.contains("operation not permitted") || text.contains("permission denied")) &&
+                 (text.contains(match.app.path.lowercased()) || text.contains("chgrp:") || text.contains("chmod:")))
+        }
+
+        private var adoptionIssue: String? {
+            guard case .adopt = action else { return nil }
+            if detail.contains("versions differ") {
+                return "Update the app from its developer, then refresh Apps to compare versions again."
+            }
+            if detail.contains("different bundle identifier") || detail.contains("developer signatures") {
+                return "The downloaded app’s identity didn’t match this copy. Check the source before trying again."
+            }
+            if detail.contains("cask changed") || detail.contains("already manages") || detail.contains("Refresh Apps") {
+                return "Refresh Apps to check the current app and cask before continuing."
+            }
+            if detail.contains("already has files") {
+                return "Homebrew already has files for this cask. Check its status in Packages."
+            }
+            return nil
+        }
+
+        var requiresAppRefresh: Bool { !needsAppManagement && adoptionIssue != nil }
+
         var guidance: String? {
+            if needsAppManagement {
+                return "Allow CloakTools in System Settings → Privacy & Security → App Management, then retry. If access is already on, check that your account can modify this app."
+            }
+            if let adoptionIssue { return adoptionIssue }
             if detail.contains("macOS could not verify the installer signature") {
                 return "macOS couldn’t verify this installer. Installation stopped before approval."
             }
@@ -135,6 +175,9 @@ final class HomebrewModel {
     private(set) var didUpgrade = false
     private(set) var checked: Date?
     private(set) var maintenanceFailure: Failure?
+    private(set) var apps: [BrewLocalApp]?
+    private(set) var appFailure: Failure?
+    private(set) var appNotice: String?
     private(set) var packageFailure: Failure?
     private(set) var catalogNeedsReload = true
 
@@ -192,6 +235,9 @@ final class HomebrewModel {
             review = nil
             maintenanceNotice = nil
             catalog = nil
+            apps = nil
+            appFailure = nil
+            appNotice = nil
             catalogNeedsReload = true
             maintenanceFailure = nil
             packageFailure = nil
@@ -228,7 +274,10 @@ final class HomebrewModel {
         case .importBrewfile, .restore: restoreReview = nil
         default: break
         }
-        if action.area == .packages {
+        if action.isAppAction {
+            appFailure = nil
+            appNotice = nil
+        } else if action.area == .packages {
             packageFailure = nil
             packageNotice = nil
         } else {
@@ -287,6 +336,9 @@ final class HomebrewModel {
                 didUpgrade = false
             case .packages:
                 try await reloadCatalog(at: location)
+            case .apps:
+                try await reloadCatalog(at: location)
+                _ = try await readApps(at: location)
             case .adopt(let match):
                 try await adopt(match, at: location)
             case .install(let package), .uninstall(let package):
@@ -349,10 +401,12 @@ final class HomebrewModel {
             return
         } catch is CancellationError {
             let message = action == .restore ? "Restore stopped when approval was cancelled. Import the Brewfile again to review the remaining items." : "Administrator approval was cancelled."
-            if action.area == .packages { packageNotice = message } else { maintenanceNotice = message }
+            if action.isAppAction { appNotice = "App check cancelled." }
+            else if action.area == .packages { packageNotice = message } else { maintenanceNotice = message }
         } catch {
             let failure = Failure(action: activity ?? action, detail: error.localizedDescription)
-            if action.area == .packages { packageFailure = failure }
+            if action.isAppAction { appFailure = Failure(action: action, detail: failure.detail) }
+            else if action.area == .packages { packageFailure = failure }
             else { maintenanceFailure = failure }
         }
     }
@@ -481,12 +535,13 @@ final class HomebrewModel {
         return try await catalog.commandProviders(in: run(.providers(query), executable))
     }
 
-    func adoptionCandidates() async throws -> [BrewAdoption] {
-        guard let executable, let catalog, !catalogNeedsReload else { return [] }
-        let output = try await run(.adoptionCandidates, executable)
-        return try BrewAdoption.matches(from: output).filter {
-            catalog.contains($0.package) && !$0.package.isInstalled(in: catalog.installed)
+    private func readApps(at location: URL) async throws -> BrewAppInventory {
+        let output = try await run(.appInventory, location)
+        let inventory = try BrewAppInventory(output: output)
+        if let catalog {
+            apps = await Task.detached(priority: .userInitiated) { inventory.apps(in: catalog) }.value
         }
+        return inventory
     }
 
     private func adopt(_ match: BrewAdoption, at location: URL) async throws {
@@ -498,21 +553,28 @@ final class HomebrewModel {
             do { _ = try await run(.adopt(match), location) }
             catch { failure = error }
         }
-        activity = .packages
+        activity = .apps
         didUpgrade = false
         updates = nil
+        // Preserve the original denial if a follow-up inventory read also fails.
+        if let failure {
+            try? await reloadCatalog(at: location)
+            if !catalogNeedsReload { _ = try? await readApps(at: location) }
+            updates = try? await readUpdates(at: location)
+            throw failure
+        }
         try await reloadCatalog(at: location)
         updates = try? await readUpdates(at: location)
-        activity = .adopt(match)
-        if let failure { throw failure }
-        guard let catalog, match.package.isInstalled(in: catalog.installed) else {
+        let current = try await readApps(at: location)
+        guard let catalog, match.package.isInstalled(in: catalog.installed),
+              current.managed[match.app.path] == match.package else {
             throw NSError(domain: "Homebrew", code: 1, userInfo: [
-                NSLocalizedDescriptionKey: "Homebrew didn’t confirm the new cask. Refresh Packages and try again."
+                NSLocalizedDescriptionKey: "Homebrew didn’t confirm this copy of the app. Refresh Apps to check its status."
             ])
         }
         vendorMessages[match.package] = nil
         vendorChecks[match.package] = nil
-        packageNotice = alreadyManaged ? "Homebrew already manages \(match.package.name)." :
+        appNotice = alreadyManaged ? "Homebrew already manages \(match.package.name)." :
             "Homebrew now manages \(match.name). Check for updates in Maintenance."
     }
 

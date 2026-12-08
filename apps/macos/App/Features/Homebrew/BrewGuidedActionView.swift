@@ -28,14 +28,12 @@ struct BrewGuidedActionView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             DialogHeading(title: heading.0, subtitle: subtitle, symbol: heading.1)
-                .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
             explanation
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let activity = model.activity { OperationFeedback(activity: model.activityLabel ?? activity.label) }
             if let issue = step.operation == .update ? model.maintenanceFailure : model.packageFailure {
-                Text(issue.detail.components(separatedBy: .newlines).first ?? issue.title)
-                    .font(.callout).textSelection(.enabled)
+                HomebrewFailureView(failure: issue)
             }
             DialogFooter {
                 Button(step.batch ? "Close" : "Cancel") {

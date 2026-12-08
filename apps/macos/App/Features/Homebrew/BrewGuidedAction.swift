@@ -34,7 +34,7 @@ struct BrewGuidedAction: Identifiable, Equatable {
         case .finishUninstall: "Finish Uninstall"
         case .vendor: operation == .uninstall ? "Open Uninstaller" : "Open Installer"
         case .developer(let url): url == nil ? "Check Status" : "Visit Developer"
-        case .retry: "Try Again"
+        case .retry: "Retry"
         }
     }
 }
