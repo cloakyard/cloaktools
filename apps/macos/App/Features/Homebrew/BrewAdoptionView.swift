@@ -37,24 +37,20 @@ struct BrewAdoptionView: View {
                             }
                             .pickerStyle(.menu).fixedSize().disabled(adopting)
                         } else {
-                            Text(match.package.name).fontWeight(.medium).textSelection(.enabled)
+                            HStack(spacing: 6) {
+                                Text("Cask").foregroundStyle(.secondary)
+                                Text(match.package.name).fontWeight(.medium).textSelection(.enabled)
+                            }
                         }
                         Spacer()
                         Link(destination: match.caskURL) { Label("View Cask", systemImage: "arrow.up.right.square") }
                             .font(.callout)
                     }
                     if !match.summary.isEmpty { Text(match.summary).foregroundStyle(.secondary) }
-                    BrewVersionSummary(installedLabel: "On this Mac", installed: match.installed, latest: match.version)
+                    BrewVersionSummary(installedLabel: "App version", installed: match.installed,
+                                       latestLabel: "Cask version", latest: match.version)
                     if let failure {
-                        if failure.needsAppManagement {
-                            Label("Check App Management access", systemImage: "lock.shield").font(.headline)
-                            Text(failure.guidance ?? "")
-                            DisclosureGroup("Homebrew details") {
-                                Text(failure.detail).font(.caption.monospaced()).textSelection(.enabled)
-                            }
-                        } else {
-                            HomebrewFailureView(failure: failure)
-                        }
+                        HomebrewFailureView(failure: failure)
                     } else {
                         Text("Homebrew downloads a copy to verify the match. Your app stays in place and future updates appear in Maintenance.")
                         if match.helpers {
@@ -81,7 +77,7 @@ struct BrewAdoptionView: View {
                     Button("Refresh Apps") {
                         dismiss()
                         Task { await model.perform(.apps) }
-                    }.modifier(DialogActionStyle(prominent: true))
+                    }.keyboardShortcut(.defaultAction).modifier(DialogActionStyle(prominent: true))
                 } else {
                     Button(adopting ? "Adopting…" : failure == nil ? "Adopt" : "Retry") {
                         adopting = true
@@ -94,7 +90,7 @@ struct BrewAdoptionView: View {
             }
             .disabled(adopting)
         }
-        .padding(20).frame(width: 480, height: 400)
+        .padding(20).frame(width: 460, height: 350)
         .interactiveDismissDisabled(adopting)
     }
 

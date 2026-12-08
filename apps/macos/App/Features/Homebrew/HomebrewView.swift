@@ -114,13 +114,13 @@ struct HomebrewView: View {
                         OperationFeedback(activity: model.activityLabel ?? activity.label)
                     } else {
                         HStack {
+                            Button("Check for Updates") { perform(.check) }
+                                .modifier(DialogActionStyle(prominent: !remainingOnly && (model.updates?.availableCount ?? 0) == 0))
                             if remainingOnly {
                                 Button("Review Remaining…") { reviewingRemaining = true }.modifier(DialogActionStyle(prominent: true))
                             } else if (model.updates?.availableCount ?? 0) > 0 {
                                 Button("Update All") { perform(.upgrade) }.modifier(DialogActionStyle(prominent: true))
                             }
-                            Button("Check for Updates") { perform(.check) }
-                                .modifier(DialogActionStyle(prominent: !remainingOnly && (model.updates?.availableCount ?? 0) == 0))
                         }
                         .disabled(model.activity != nil)
                     }

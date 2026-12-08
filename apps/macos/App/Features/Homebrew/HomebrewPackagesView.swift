@@ -10,14 +10,10 @@ struct HomebrewPackagesView: View {
     @State private var providers: [BrewPackageID] = []
     @State private var lookupFailed = false
     @State private var retryLookup = 0
-    @FocusState private var searchFocused: Bool
     @State private var visibleCount = 50
     @State private var removing: BrewPackageID?
     @State private var decisionOnly: BrewPackageID?
     @State private var inspecting: BrewPackageID?
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorSchemeContrast) private var contrast
-    @ScaledMetric(relativeTo: .body) private var filterWidth: CGFloat = 112
 
     private var searching: Bool {
         !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -33,23 +29,15 @@ struct HomebrewPackagesView: View {
         let waitingForLookup = matches.isEmpty && lookup != nil && !ready
         let lookupUnavailable = matches.isEmpty && ready && lookupFailed
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(searching ? "Search results" : "Installed packages")
-                    .font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
-                Spacer()
-                if model.catalog != nil && !waitingForLookup && !lookupUnavailable {
-                    let count = matches.count
-                    Text(count == 1 ? "1 package" : "\(count.formatted()) packages")
-                        .font(.callout).foregroundStyle(.secondary).monospacedDigit()
-                }
-            }
-            HStack(spacing: 8) {
-                WorkbenchSearchField(query: $query, prompt: "Search packages or commands")
-                    .fixedSize(horizontal: false, vertical: true)
-                    .focused($searchFocused)
-                    .help("Search by package name, command name, or a pasted command-not-found message")
-                packageTypeFilter
-            }
+            BrewBrowserHeader(
+                title: searching ? "Search results" : "Installed packages",
+                count: model.catalog == nil || waitingForLookup || lookupUnavailable ? nil :
+                    matches.count == 1 ? "1 package" : "\(matches.count.formatted()) packages",
+                query: $query, prompt: "Search packages or commands", searchRequest: searchRequest,
+                searchHelp: "Search by package name, command name, or a pasted command-not-found message",
+                selection: $kind, options: [(nil, "All Types"), (.formula, "Formulae"), (.cask, "Casks")],
+                filterLabel: "Package type", filterHelp: "Filter packages by type"
+            )
             if let activity = model.activity { OperationFeedback(activity: model.activityLabel ?? activity.label) }
             BrewVendorFeedback(model: model)
             if let notice = model.packageNotice {
@@ -104,7 +92,6 @@ struct HomebrewPackagesView: View {
             }
             lookedUp = lookup
         }
-        .onChange(of: searchRequest) { searchFocused = true }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button("Refresh Catalog", systemImage: "arrow.clockwise") { perform(.refreshCatalog) }
@@ -137,17 +124,6 @@ struct HomebrewPackagesView: View {
         } message: { package in
             Text("Homebrew will remove this \(package.kind.rawValue) from your Mac.")
         }
-    }
-
-    private var packageTypeFilter: some View {
-        let solid = reduceTransparency || contrast == .increased
-        let types: [BrewPackageKind?] = [nil, .formula, .cask]
-        return BrewFilterPopUp(selection: Binding(get: { types.firstIndex(of: kind) ?? 0 },
-                                                  set: { kind = types[$0] }),
-                               titles: ["All Types", "Formulae", "Casks"], label: "Package type", bordered: solid)
-            .frame(width: filterWidth, height: 28)
-            .glassEffect(solid ? .identity : .regular.interactive(), in: .capsule)
-            .help("Filter packages by type")
     }
 
     @ViewBuilder private func results(_ matches: [BrewPackageID], installed: Set<BrewPackageID>,
@@ -231,7 +207,7 @@ struct HomebrewPackagesView: View {
                 HStack(spacing: 10) {
                     Image(systemName: package.kind == .cask ? "macwindow" : "shippingbox")
                         .font(.body.weight(.medium)).foregroundStyle(tint)
-                        .frame(width: 30, height: 30)
+                        .frame(width: 34, height: 34)
                         .background(tint.opacity(0.1), in: .rect(cornerRadius: 7))
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
@@ -248,7 +224,8 @@ struct HomebrewPackagesView: View {
             .buttonStyle(.plain)
             .help("Show details for " + package.name)
             .accessibilityLabel("Details for \(package.name), \(typeLabel)")
-            .accessibilityValue(command.map { "Provides " + $0 } ?? "")
+            .accessibilityValue(Text([command.map { "Provides " + $0 } ?? "", installed ? "Installed" : ""]
+                .filter { !$0.isEmpty }.joined(separator: ", ")))
             if model.guided.contains(where: { !$0.batch && $0.package == package }) {
                 BrewPackageActionButton(.review, package: package) {
                     decisionOnly = package
@@ -283,54 +260,6 @@ private struct LookupRequest: Equatable {
     let retry: Int
 }
 
-struct BrewFilterPopUp: NSViewRepresentable {
-    @Binding var selection: Int
-    let titles: [String]
-    let label: String
-    let bordered: Bool
-
-    func makeCoordinator() -> Coordinator { Coordinator($selection) }
-
-    func makeNSView(context: Context) -> NSPopUpButton {
-        let button = NSPopUpButton(frame: .zero, pullsDown: false)
-        button.cell = FilterCell(textCell: "", pullsDown: false)
-        button.addItems(withTitles: titles)
-        button.controlSize = .large
-        button.alignment = .natural
-        button.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        button.setAccessibilityLabel(label)
-        button.target = context.coordinator
-        button.action = #selector(Coordinator.selectType(_:))
-        return button
-    }
-
-    func updateNSView(_ button: NSPopUpButton, context: Context) {
-        context.coordinator.selection = $selection
-        button.isBordered = bordered
-        if button.indexOfSelectedItem != selection {
-            button.selectItem(at: selection)
-        }
-    }
-
-    @MainActor final class Coordinator: NSObject {
-        var selection: Binding<Int>
-        init(_ selection: Binding<Int>) { self.selection = selection }
-
-        @objc func selectType(_ sender: NSPopUpButton) {
-            let index = sender.indexOfSelectedItem
-            guard index >= 0, index < sender.numberOfItems else { return }
-            selection.wrappedValue = index
-        }
-    }
-
-    private final class FilterCell: NSPopUpButtonCell {
-        override func drawInterior(withFrame frame: NSRect, in controlView: NSView) {
-            let content = isBordered ? frame : frame.insetBy(dx: 6, dy: 0)
-            super.drawInterior(withFrame: content, in: controlView)
-        }
-    }
-}
-
 extension BrewPackageID {
     var tapName: String {
         name.split(separator: "/").dropLast().joined(separator: "/")
@@ -341,7 +270,11 @@ struct HomebrewFailureView: View {
     let failure: HomebrewModel.Failure
 
     var body: some View {
-        OperationFeedback(error: failure.title)
+        if failure.needsAppManagement {
+            Label("Check App Management access", systemImage: "lock.shield").font(.headline)
+        } else {
+            InlineError(message: failure.title)
+        }
         if let guidance = failure.guidance { Text(guidance).font(.callout) }
         DisclosureGroup("Homebrew details") {
             ScrollView {

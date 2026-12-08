@@ -53,7 +53,7 @@ struct FinderFoldersSection: View {
         Section {
             if model.store != nil {
                 if let error = model.error {
-                    Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+                    InlineError(message: error)
                     Button("Reload Folders", action: model.reload)
                 }
                 ForEach(model.folders) { folder in

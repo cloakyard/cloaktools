@@ -73,7 +73,7 @@ struct RoutingSettingsView: View {
             DefaultHandlerSection(settings: model.defaultHandlers, onRefresh: routing.reload)
             DestinationSettingsSection(routing: routing)
             Section {
-                if let error = routing.error { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
+                if let error = routing.error { InlineError(message: error) }
                 if routing.rules.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
                         Label("No routing rules yet", systemImage: "arrow.triangle.branch").fontWeight(.medium)
@@ -145,7 +145,7 @@ struct OneTimeLink: View {
             DialogHeading(title: "Open a link once", subtitle: "Choose an app, bypassing rules and fallback.", symbol: "arrow.up.forward.app")
             TextField("https://example.com or mailto:…", text: $raw, axis: .vertical)
                 .lineLimit(2...3).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).accessibilityLabel("Link to open once")
-            if let error { Text(error).foregroundStyle(.red).font(.callout) }
+            OperationFeedback(error: error)
             DialogFooter {
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction).modifier(DialogActionStyle())
             } actions: {
@@ -155,6 +155,7 @@ struct OneTimeLink: View {
                 }.keyboardShortcut(.defaultAction).disabled(raw.isEmpty).modifier(DialogActionStyle(prominent: true))
             }
         }.padding(20).frame(width: 440)
+            .onChange(of: raw) { error = nil }
     }
 }
 
@@ -210,20 +211,22 @@ struct RuleEditor: View {
                     Toggle("Enable this rule", isOn: $draft.enabled).toggleStyle(.switch).controlSize(.small)
                 }
             }.scrollBounceBehavior(.basedOnSize)
-            if let error { Text(error).font(.callout).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
+            OperationFeedback(error: error)
             DialogFooter {
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction).modifier(DialogActionStyle())
             } actions: {
                 Button("Save Rule") {
                     do {
-                        if let app = destinations.first(where: { $0.bundleID == draft.destinationBundleID }) { draft.destinationName = app.name }
-                        try routing.save(draft); dismiss()
+                        var updated = draft
+                        if let app = destinations.first(where: { $0.bundleID == draft.destinationBundleID }) { updated.destinationName = app.name }
+                        try routing.save(updated); dismiss()
                     } catch { self.error = error.localizedDescription }
                 }.keyboardShortcut(.defaultAction).modifier(DialogActionStyle(prominent: true))
                     .disabled(draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || draft.destinationBundleID.isEmpty || draft.conditions.contains { $0.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
             }
         }.padding(20).frame(width: 460, height: 510)
             .onAppear(perform: refresh)
+            .onChange(of: draft) { error = nil }
             .onChange(of: draft.role) {
                 draft.conditions = [.init(field: draft.role == .web ? .host : .recipientDomain)]
                 draft.destinationBundleID = ""; draft.destinationName = ""; refresh()
@@ -266,7 +269,7 @@ struct LinkTester: View {
                             .font(.headline)
                         Text(result.reason).font(.callout).textSelection(.enabled)
                         if !source.isEmpty { Text("Source is simulated for this test only.").font(.caption).foregroundStyle(.secondary) }
-                    } else if let error { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
+                    } else if let error { InlineError(message: error) }
                     else { Text("Test rules, fallback choices, and destination availability.").foregroundStyle(.secondary) }
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }.frame(maxWidth: .infinity, maxHeight: .infinity).modifier(DialogCard())

@@ -5,6 +5,7 @@ struct BrewPackageDetailsView: View {
     let model: HomebrewModel
     let package: BrewPackageID
     var offersInstall = false
+    var embeddedInReport = false
     let done: () -> Void
     @State private var info: BrewPackageDetails?
     @State private var dependents: [String]?
@@ -67,15 +68,15 @@ struct BrewPackageDetailsView: View {
                     BrewVendorFeedback(model: model, package: package)
                     if let problem {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(problem).font(.callout).textSelection(.enabled)
-                            Button("Try Again") { retry += 1 }
+                            InlineError(message: problem)
+                            Button("Retry") { retry += 1 }
                         }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollBounceBehavior(.basedOnSize)
-            .frame(height: offersInstall ? (package.kind == .formula && installed ? 266 : 186) : nil)
+            .frame(height: embeddedInReport ? nil : (package.kind == .formula && installed ? 286 : 212))
 
             if checkingInstaller {
                 OperationFeedback(activity: "Checking the installer…")
@@ -142,8 +143,6 @@ struct BrewPackageDetailsView: View {
                              symbol: package.kind == .formula ? "shippingbox" : "macwindow")
             .textSelection(.enabled)
             .help(package.name)
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
     }
 
     private func installation(_ info: BrewPackageDetails) -> some View {
@@ -176,12 +175,13 @@ struct BrewPackageDetailsView: View {
 struct BrewVersionSummary: View {
     var installedLabel: LocalizedStringKey = "Installed version"
     let installed: String
+    var latestLabel: LocalizedStringKey = "Available version"
     let latest: String?
 
     var body: some View {
         HStack(alignment: .top, spacing: 16) {
             version(installedLabel, value: installed)
-            if let latest { version("Available version", value: latest) }
+            if let latest { version(latestLabel, value: latest) }
         }
         .padding(12)
         .background(.background.secondary, in: .rect(cornerRadius: 12))

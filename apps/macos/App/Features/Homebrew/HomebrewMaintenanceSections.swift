@@ -27,7 +27,7 @@ struct HomebrewMaintenanceSections: View {
             Section {
                 DisclosureGroup(isExpanded: $expanded) {
                     if let problem = model.serviceError {
-                        Text(problem).font(.callout).textSelection(.enabled)
+                        InlineError(message: problem)
                         Button("Retry") { Task { await model.refreshServices() } }
                     } else {
                         if let activity = model.activity, activity.area == .services {

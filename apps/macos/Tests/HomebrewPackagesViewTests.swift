@@ -4,7 +4,7 @@ import SwiftUI
 import Testing
 @testable import CloakTools
 
-@MainActor @Test func packageTypeAndEmptyResultsKeepSearchAndFilterInPlace() async throws {
+@MainActor @Test func appAndPackageFiltersKeepSearchAndEmptyResultsInPlace() async throws {
     let model = HomebrewModel(locate: { URL(fileURLWithPath: "/fixture/bin/brew") }) { command, _ in
         switch command {
         case .outdated: #"{"formulae":[],"casks":[]}"#
@@ -45,6 +45,23 @@ import Testing
         if let initialFrames { #expect(frames == initialFrames) }
         else { initialFrames = frames }
     }
+
+    let state = HomebrewBrowserState()
+    let appHost = NSHostingView(rootView: BrewAppsView(model: model, browser: state))
+    window.contentView = appHost
+    let sources: [BrewLocalApp.Source?] = [nil] + BrewLocalApp.Source.allCases.map(Optional.some)
+    for (index, source) in sources.enumerated() {
+        state.appSource = source
+        state.appQuery = index.isMultiple(of: 2) ? "" : "missing app"
+        appHost.rootView = BrewAppsView(model: model, browser: state)
+        window.displayIfNeeded()
+        appHost.layoutSubtreeIfNeeded()
+        let search = try #require(control(NSSearchField.self, in: appHost))
+        let filter = try #require(control(NSPopUpButton.self, in: appHost))
+        #expect(filter.indexOfSelectedItem == index)
+        #expect(search.stringValue == state.appQuery)
+        #expect([search.convert(search.bounds, to: appHost), filter.convert(filter.bounds, to: appHost)] == initialFrames)
+    }
 }
 
 @MainActor @Test func packageRowActionsHaveStableSizesAndNamedSymbols() throws {
@@ -61,4 +78,23 @@ import Testing
         if let size { #expect(fit == size) }
         else { size = fit }
     }
+}
+
+@MainActor @Test func managedCaskDetailsUseTheSameFootprintFromBothBrowsers() async throws {
+    let model = HomebrewModel(locate: { URL(fileURLWithPath: "/fixture/bin/brew") }) { command, _ in
+        switch command {
+        case .outdated: #"{"formulae":[],"casks":[]}"#
+        case .installed(.cask), .available(.cask): "demo"
+        default: ""
+        }
+    }
+    await model.open()
+    await model.perform(.packages)
+    let package = try #require(BrewPackageID(name: "demo", kind: .cask))
+    let sizes = [true, false].map { offersInstall in
+        NSHostingView(rootView: BrewPackageDetailsView(model: model, package: package, offersInstall: offersInstall) {}
+            .frame(width: 460)).fittingSize
+    }
+    #expect(sizes[0] == sizes[1])
+    #expect(sizes[0].height > 240 && sizes[0].height < 380)
 }

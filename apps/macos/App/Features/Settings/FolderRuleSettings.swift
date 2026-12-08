@@ -77,5 +77,6 @@ private struct FolderRuleEditor: View {
                 }.keyboardShortcut(.defaultAction).modifier(DialogActionStyle(prominent: true))
             }
         }.padding(20).frame(width: 440)
+            .onChange(of: draft) { error = nil }
     }
 }
