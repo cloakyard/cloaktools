@@ -122,7 +122,7 @@ private struct WorkbenchCommands: Commands {
         }
         CommandGroup(after: .textEditing) {
             if let packageBrowser {
-                Button("Find Homebrew Package…") { packageBrowser.searchRequest += 1 }
+                Button(packageBrowser.page == .apps ? "Find App…" : "Find Homebrew Package…") { packageBrowser.searchRequest += 1 }
                     .keyboardShortcut("f", modifiers: .command)
             }
             Button("Find a Tool…") {

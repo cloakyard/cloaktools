@@ -4,8 +4,8 @@ import Testing
 
 @Test func adoptionOnlyPassesTheReviewedCaskScopeAndStampToHomebrew() throws {
     let stamp = String(repeating: "a", count: 64)
-    let json = #"[{"filename":"Example.app","scope":"personal","token":"example","installed":"1","version":"1,2","summary":"Editor","helpers":false,"stamp":"\#(stamp)"}]"#
-    let item = try #require(BrewAdoption.matches(from: json).first)
+    let json = #"{"managed":{},"matches":[{"filename":"Example.app","scope":"personal","token":"example","installed":"1","version":"1,2","summary":"Editor","helpers":false,"stamp":"\#(stamp)"}]}"#
+    let item = try #require(BrewAppInventory(output: json).matches.first)
     #expect(item.app.deletingLastPathComponent().lastPathComponent == "Applications")
     #expect(item.name == "Example" && item.package.kind == .cask)
     let command = BrewCommand.adopt(item)
@@ -13,7 +13,7 @@ import Testing
     #expect(command.arguments[2].hasSuffix("/BrewAdoption.rb"))
     #expect(command.arguments.suffix(4) == ["adopt", "example", "personal", stamp])
     for (from, to) in [("Example.app", "../Other.app"), ("personal", "custom"), ("example", "other/tap/token"), (stamp, "bad")] {
-        #expect(throws: (any Error).self) { try BrewAdoption.matches(from: json.replacingOccurrences(of: from, with: to)) }
+        #expect(throws: (any Error).self) { try BrewAppInventory(output: json.replacingOccurrences(of: from, with: to)) }
     }
 }
 
@@ -104,4 +104,44 @@ import Testing
     #expect(BrewInstallerPackage(metadata: enclosed.replacingOccurrences(of: ".zip", with: ".dmg"), for: p) != nil)
     #expect(BrewInstallerPackage(metadata: enclosed.replacingOccurrences(of: "Nested/", with: "../"), for: p) == nil)
     #expect(BrewCommand.installForMe(p).arguments == ["install", "--cask", "--appdir=" + FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications").path, "--", "example"])
+}
+
+@Test func appsDistinguishCatalogMatchesFromExactHomebrewOwnership() throws {
+    let stamp = String(repeating: "c", count: 64)
+    let json = #"{"managed":{"/Applications/Editor.app":"editor@beta"},"matches":[{"filename":"Editor.app","scope":"personal","token":"edit-tool","installed":"1","version":"1","summary":"Edit","helpers":false,"stamp":"\#(stamp)"}]}"#
+    let inventory = try BrewAppInventory(output: json)
+    let personal = try #require(inventory.matches.first?.app)
+    let shared = URL(fileURLWithPath: "/Applications/Editor.app", isDirectory: true)
+    let owned = inventory.classify(shared, version: "1", system: false, store: false, choices: inventory.matches)
+    #expect(owned.source == .homebrew && owned.choices.isEmpty)
+    #expect(owned.matches("@beta", source: .homebrew))
+    let match = inventory.classify(personal, version: "1", system: false, store: false, choices: inventory.matches)
+    #expect(match.source == .adoptable && match.matches("EDIT-tool", source: .adoptable))
+    #expect(!match.matches("editor", source: .homebrew))
+    let store = inventory.classify(personal, version: "1", system: false, store: true, choices: inventory.matches)
+    #expect(store.source == .appStore && store.choices.isEmpty)
+    let system = inventory.classify(personal, version: "1", system: true, store: false, choices: inventory.matches)
+    #expect(system.source == .system && system.choices.isEmpty)
+    let other = inventory.classify(personal, version: "1", system: false, store: false, choices: [])
+    #expect(other.source == .other && other.matches("", source: nil))
+}
+
+@Test func appScanFindsNestedAppsButSkipsEmbeddedHelpersAndLinks() throws {
+    let fm = FileManager.default
+    let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    defer { try? fm.removeItem(at: root) }
+    let editor = root.appendingPathComponent("Utilities/Editor.app", isDirectory: true)
+    let helper = editor.appendingPathComponent("Contents/Helpers/Helper.app", isDirectory: true)
+    for url in [editor, helper] {
+        let contents = url.appendingPathComponent("Contents", isDirectory: true)
+        try fm.createDirectory(at: contents, withIntermediateDirectories: true)
+        try PropertyListSerialization.data(fromPropertyList: ["CFBundlePackageType": "APPL", "CFBundleVersion": "42"],
+                                           format: .binary, options: 0).write(to: contents.appendingPathComponent("Info.plist"))
+    }
+    try fm.createSymbolicLink(at: root.appendingPathComponent("Duplicate.app"), withDestinationURL: editor)
+    let inventory = try BrewAppInventory(output: #"{"managed":{},"matches":[]}"#)
+    let catalog = try BrewCatalog(formulae: "", casks: "", installed: [])
+    let apps = inventory.apps(in: catalog, roots: [root], system: root)
+    #expect(apps.map(\.name) == ["Editor"])
+    #expect(apps.first?.source == .system && apps.first?.version == "42")
 }

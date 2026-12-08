@@ -15,7 +15,6 @@ struct HomebrewPackagesView: View {
     @State private var removing: BrewPackageID?
     @State private var decisionOnly: BrewPackageID?
     @State private var inspecting: BrewPackageID?
-    @State private var adopting = false
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
     @ScaledMetric(relativeTo: .body) private var filterWidth: CGFloat = 112
@@ -107,11 +106,7 @@ struct HomebrewPackagesView: View {
         }
         .onChange(of: searchRequest) { searchFocused = true }
         .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                Button("Adopt Apps…", systemImage: "plus.app") { adopting = true }
-                    .labelStyle(.iconOnly)
-                    .help("Adopt Apps…")
-                    .disabled(!model.canChangePackages)
+            ToolbarItem(placement: .primaryAction) {
                 Button("Refresh Catalog", systemImage: "arrow.clockwise") { perform(.refreshCatalog) }
                     .help("Refresh the Homebrew catalog and installed packages")
                     .disabled(model.activity != nil)
@@ -130,9 +125,6 @@ struct HomebrewPackagesView: View {
                 inspecting = fresh.package
             }
         }
-        .sheet(isPresented: $adopting) {
-            BrewAdoptionView(model: model)
-        }
         .sheet(item: $inspecting, onDismiss: { decisionOnly = nil }) { package in
             BrewPackageDetailsView(model: model, package: package, offersInstall: true) { inspecting = nil }
                 .frame(width: 460)
@@ -149,7 +141,10 @@ struct HomebrewPackagesView: View {
 
     private var packageTypeFilter: some View {
         let solid = reduceTransparency || contrast == .increased
-        return PackageTypePopUp(kind: $kind, bordered: solid)
+        let types: [BrewPackageKind?] = [nil, .formula, .cask]
+        return BrewFilterPopUp(selection: Binding(get: { types.firstIndex(of: kind) ?? 0 },
+                                                  set: { kind = types[$0] }),
+                               titles: ["All Types", "Formulae", "Casks"], label: "Package type", bordered: solid)
             .frame(width: filterWidth, height: 28)
             .glassEffect(solid ? .identity : .regular.interactive(), in: .capsule)
             .help("Filter packages by type")
@@ -288,46 +283,43 @@ private struct LookupRequest: Equatable {
     let retry: Int
 }
 
-private struct PackageTypePopUp: NSViewRepresentable {
-    @Binding var kind: BrewPackageKind?
+struct BrewFilterPopUp: NSViewRepresentable {
+    @Binding var selection: Int
+    let titles: [String]
+    let label: String
     let bordered: Bool
-    private static let choices: [(kind: BrewPackageKind?, title: String)] = [
-        (nil, String(localized: "All Types")),
-        (.formula, String(localized: "Formulae")),
-        (.cask, String(localized: "Casks"))
-    ]
 
-    func makeCoordinator() -> Coordinator { Coordinator($kind) }
+    func makeCoordinator() -> Coordinator { Coordinator($selection) }
 
     func makeNSView(context: Context) -> NSPopUpButton {
         let button = NSPopUpButton(frame: .zero, pullsDown: false)
         button.cell = FilterCell(textCell: "", pullsDown: false)
-        button.addItems(withTitles: Self.choices.map(\.title))
+        button.addItems(withTitles: titles)
         button.controlSize = .large
         button.alignment = .natural
         button.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        button.setAccessibilityLabel(String(localized: "Package type"))
+        button.setAccessibilityLabel(label)
         button.target = context.coordinator
         button.action = #selector(Coordinator.selectType(_:))
         return button
     }
 
     func updateNSView(_ button: NSPopUpButton, context: Context) {
-        context.coordinator.selection = $kind
+        context.coordinator.selection = $selection
         button.isBordered = bordered
-        if let index = Self.choices.firstIndex(where: { $0.kind == kind }), button.indexOfSelectedItem != index {
-            button.selectItem(at: index)
+        if button.indexOfSelectedItem != selection {
+            button.selectItem(at: selection)
         }
     }
 
     @MainActor final class Coordinator: NSObject {
-        var selection: Binding<BrewPackageKind?>
-        init(_ selection: Binding<BrewPackageKind?>) { self.selection = selection }
+        var selection: Binding<Int>
+        init(_ selection: Binding<Int>) { self.selection = selection }
 
         @objc func selectType(_ sender: NSPopUpButton) {
             let index = sender.indexOfSelectedItem
-            guard PackageTypePopUp.choices.indices.contains(index) else { return }
-            selection.wrappedValue = PackageTypePopUp.choices[index].kind
+            guard index >= 0, index < sender.numberOfItems else { return }
+            selection.wrappedValue = index
         }
     }
 

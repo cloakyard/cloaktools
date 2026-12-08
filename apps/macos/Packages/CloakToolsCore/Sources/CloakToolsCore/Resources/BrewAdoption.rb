@@ -13,8 +13,18 @@ module BrewAdoption
   end
 
   # An installed variant may already manage the same path under a different token.
-  def managed_paths
-    Cask::Caskroom.casks.flat_map { |cask| cask.artifacts.grep(Cask::Artifact::App).map(&:target) }
+  def managed_apps
+    Cask::Caskroom.casks.each_with_object({}) do |cask, apps|
+      next unless cask.installed?
+      cask.artifacts.grep(Cask::Artifact::App).each do |app|
+        apps[app.target.to_s] = cask.token
+      end
+    end
+  end
+
+  def inventory
+    managed = managed_apps
+    { managed:, matches: candidates(managed) }
   end
 
   # Only inspect casks naming a local app. Homebrew resolves platform, language,
@@ -28,11 +38,10 @@ module BrewAdoption
     end
   end
 
-  def candidates
-    managed = managed_paths
+  def candidates(managed = managed_apps)
     apps = folders.transform_values do |dir|
       next [] unless dir.directory? && dir.realpath == dir
-      (dir.children - managed).map { |path| path.basename.to_s }.grep(/\.app\z/)
+      dir.children.reject { |path| managed.key?(path.to_s) }.map { |path| path.basename.to_s }.grep(/\.app\z/)
     end
     matches = []
     catalog.each do |token, data|
@@ -123,7 +132,7 @@ module BrewAdoption
     cask = load_cask(token, scope)
     raise "Homebrew already manages this cask. Refresh Packages." if cask.installed?
     app = verify(cask, scope, stamp)
-    raise "Homebrew already manages this app. Scan again." if managed_paths.include?(app.target)
+    raise "Homebrew already manages this app. Scan again." if managed_apps.key?(app.target.to_s)
     installer = Cask::Installer.new(cask, adopt: true, installed_on_request: true)
     unless installer.respond_to?(:save_caskfile, true) && app.respond_to?(:adopted?)
       raise "Update Homebrew before adopting apps."
@@ -156,7 +165,7 @@ if $PROGRAM_NAME == __FILE__
   begin
     raise "Homebrew must run as the desktop user." if Process.euid.zero?
     case ARGV.shift
-    when "list" then puts JSON.generate(BrewAdoption.candidates)
+    when "list" then puts JSON.generate(BrewAdoption.inventory)
     when "adopt" then BrewAdoption.adopt(*ARGV)
     else raise "Unknown adoption request."
     end

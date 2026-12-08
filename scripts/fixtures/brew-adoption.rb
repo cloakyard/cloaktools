@@ -77,10 +77,22 @@ Dir.mktmpdir("cloaktools-adopt") do |temp|
   reject("versions differ") { adopt.call }
   raise "Recorded rejected cask" if cask.installed?
   staged = plist.dup
+  # Model an App Management denial after Homebrew has linked the existing app.
+  blocked = true
+  Cask::Artifact::App.prepend(Module.new do
+    define_method(:install_phase) do |**kwargs|
+      super(**kwargs)
+      raise "chgrp: #{target}: Operation not permitted" if blocked
+    end
+  end)
+  reject("Operation not permitted") { adopt.call }
+  raise "Recorded denied adoption" if cask.installed?
+  raise "Damaged original app" unless target.stat.ino == inode && marker.read == "Original app"
+  blocked = false
   adopt.call
   raise "App replaced" unless target.stat.ino == inode && marker.read == "Original app"
   raise "Missing receipt" unless cask.installed_version == "1.0" && cask.tab.installed_on_request
   raise "Wrong appdir" unless (cask.staged_path/"Example.app").realpath == target
   reject("already manages") { adopt.call }
-  puts "PASS: exclusions, signatures, review, identities, versions, Homebrew adoption, receipt and repeat protection"
+  puts "PASS: exclusions, signatures, review, identities, versions, denial and retry, Homebrew adoption, receipt and repeat protection"
 end
