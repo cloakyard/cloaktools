@@ -198,7 +198,7 @@ enum WorkbenchTool: String, CaseIterable, Identifiable {
         case .subtitles: "subrip subtitles multilingual transcript transcription translation video"
         case .exportMedia: "extract audio mp4 m4a movie"
         case .example: "env JSON placeholder example copy"
-        case .homebrew: "brew search install uninstall remove upgrade formulae casks cache cleanup"
+        case .homebrew: "brew search install uninstall remove upgrade formulae casks cache cleanup app store updates"
         case .json: "validate minify pretty print"
         case .languageSettings: "hello world code templates"
         default: ""

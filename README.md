@@ -43,7 +43,7 @@ The 0.7.0 beta adds **Generate Subtitles** for reviewed, multilingual SRT files,
 
 The development build adds **Smart Rename** to the Finder context menu. Select files, review on-device Apple Intelligence suggestions, then apply the names in place. [Smart Rename guide](docs/USAGE.md#smart-rename-with-apple-intelligence)
 
-The development Workbench also includes **Homebrew**. Open it to get the official macOS installer, search for and install packages, uninstall a selected formula or cask, update eligible packages, review storage and cleanup, or check installed formulae for security advisories. [Homebrew guide](docs/USAGE.md#homebrew)
+The development Workbench also includes **Homebrew**. Open it to get the official macOS installer, search for and install packages, uninstall a selected formula or cask, update eligible packages, review storage and cleanup, or check installed formulae for security advisories. You can also check Mac App Store versions and open Apple’s Updates page, even without Homebrew installed. [Homebrew guide](docs/USAGE.md#homebrew)
 
 ### Current boundaries
 
@@ -59,7 +59,7 @@ If a destination app or default change is unavailable, use **Settings → Links 
 
 ## Privacy
 
-No accounts, analytics, cloud file processing, link prefetch or browsing-history persistence. Files and settings stay local. Optional Homebrew advisory checks look up formula sources and versions with OSV. Sparkle update checks/downloads are manual unless you enable them in About. See [update publishing](docs/UPDATES.md). Cloud-managed folders and chosen destination apps follow their own policies. Manual exports publish reviewed new copies. The app can also optimize newly copied images or apply a saved recipe to new files in folders you choose. Both automations start off. Read [Privacy](PRIVACY.md) and [Security](SECURITY.md) for exact storage and reporting boundaries.
+No accounts, analytics, cloud file processing, link prefetch or browsing-history persistence. Files and settings stay local. Optional Homebrew advisory checks look up formula sources and versions with OSV. On request, App Store checks send numeric app IDs and the storefront region to Apple. Sparkle update checks/downloads are manual unless you enable them in About. See [update publishing](docs/UPDATES.md). Cloud-managed folders and chosen destination apps follow their own policies. Manual exports publish reviewed new copies. The app can also optimize newly copied images or apply a saved recipe to new files in folders you choose. Both automations start off. Read [Privacy](PRIVACY.md) and [Security](SECURITY.md) for exact storage and reporting boundaries.
 
 ## Getting started
 

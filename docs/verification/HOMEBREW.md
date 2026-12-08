@@ -128,3 +128,11 @@ Debug and Release builds passed. The core suite passed 274 tests and the hosted 
 After App Management was enabled, a live retry still failed during a recursive group change. All entries already had Homebrew’s expected group and modes. The corrected runner checks the entire tree without following links. When no changes are needed it uses Homebrew’s underlying adoption phase for the reviewed app. Otherwise it retains Homebrew’s standard app permission handling.
 
 The disposable fixture verified a writable file, a group mismatch, an external symlink, denial and retry. The installed Release then successfully adopted the existing Updatest 3.1.2 bundle. The Apps row switched to Homebrew details. Homebrew listed the correct version, recorded installation on request and linked the original bundle. A before-and-after digest of paths, file identities, ownership, modes, symlink destinations and file contents matched. Deep signature verification passed. Debug and Release builds, all 274 core tests and 76 hosted tests passed.
+
+### Mac App Store update checks · 8 December 2026
+
+On macOS 27 the installed Release detected 11 apps with receipts. Two newer Mac versions matched both entries on the App Store’s Updates page. Three apps without matching Mac listings were marked unverified. Maintenance and the Apps source filter shared the check. Open Updates reached Apple’s Update All control. Selecting one app reached its product page with Update available. Refreshing the catalog repeated the same result. No update was started.
+
+Core tests cover region conversion, deduplication, batching, version comparison, bundle and platform matching, minimum macOS requirements, missing IDs and malformed responses. Hosted tests cover manual lookup, retry after a connection failure and Workbench search. An actual installation, change of Apple account, spoken VoiceOver and a Mac without Homebrew were not exercised.
+
+The initial status text could push the header above the toolbar. After adjusting wrapping, the sidebar, search control, source filter and status were visible before and after the check at 1000 × 752 pt. Debug and Release builds passed along with 278 core tests, 79 hosted tests and the Air design, portability and README checks.

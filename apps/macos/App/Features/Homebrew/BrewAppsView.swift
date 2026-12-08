@@ -37,6 +37,9 @@ struct BrewAppsView: View {
                     BrewLocalApp.Source.allCases.map { ($0, $0.title) },
                 filterLabel: "App source", filterHelp: "Filter by source or adoption availability"
             )
+            if browser.appSource == .appStore {
+                AppStoreUpdateStatus(store: browser.appStore)
+            }
             if adopting == nil, let activity = model.activity {
                 OperationFeedback(activity: model.activityLabel ?? activity.label)
             } else if let failure = model.appFailure, failure.action == .apps {
@@ -94,21 +97,25 @@ struct BrewAppsView: View {
 
     private func row(_ app: BrewLocalApp) -> some View {
         let managed = app.owner != nil
-        let actionable = managed || !app.choices.isEmpty
-        let action = managed ? "Show Homebrew details for \(app.name)" : "Review adoption of \(app.name)…"
+        let update = browser.appStore.update(for: app)
+        let actionable = managed || !app.choices.isEmpty || update != nil
+        let action = update != nil ? "View \(app.name) in the App Store" :
+            managed ? "Show Homebrew details for \(app.name)" : "Review adoption of \(app.name)…"
         let path = (app.url.path as NSString).abbreviatingWithTildeInPath
         return Group {
             if actionable {
                 Button {
-                    if let owner = app.owner { details = owner } else { adopting = app }
+                    if let update { browser.appStore.open(update) }
+                    else if let owner = app.owner { details = owner }
+                    else { adopting = app }
                 } label: {
-                    rowContent(app, symbol: managed ? "info.circle" : "plus.circle")
+                    rowContent(app, symbol: update != nil ? "arrow.up.right.square" : managed ? "info.circle" : "plus.circle", update: update)
                 }
                 .buttonStyle(.plain)
                 .help("\(action)\n\(path)")
                 .accessibilityLabel(Text(action))
-                .accessibilityValue(Text([app.version, app.source.title].filter { !$0.isEmpty }.joined(separator: ", ")))
-                .disabled(!managed && (!model.canChangePackages || model.appFailure?.action == .apps))
+                .accessibilityValue(Text([app.version, app.source.title, update.map { "Update available, \($0.latest)" } ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")))
+                .disabled(!app.choices.isEmpty && (!model.canChangePackages || model.appFailure?.action == .apps))
             } else {
                 rowContent(app, symbol: nil).help(path)
                     .accessibilityElement(children: .combine)
@@ -117,17 +124,19 @@ struct BrewAppsView: View {
         .listRowSeparator(.hidden)
     }
 
-    private func rowContent(_ app: BrewLocalApp, symbol: String?) -> some View {
+    private func rowContent(_ app: BrewLocalApp, symbol: String?, update: AppStoreUpdates.Update? = nil) -> some View {
         HStack(spacing: 10) {
             Image(nsImage: NSWorkspace.shared.icon(forFile: app.url.path))
                 .resizable().frame(width: 34, height: 34).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(app.name).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
-                Text(app.version.isEmpty ? app.url.deletingLastPathComponent().lastPathComponent : app.version)
+                Text(update.map { "\($0.installed) → \($0.latest)" } ??
+                     (app.version.isEmpty ? app.url.deletingLastPathComponent().lastPathComponent : app.version))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 4)
-            Text(app.source.title).font(.callout).foregroundStyle(.secondary).fixedSize()
+            Text(status(for: app, update: update)).font(.callout)
+                .foregroundStyle(update == nil ? Color.secondary : Color.accentColor).fixedSize()
             if let symbol {
                 InlineActionIcon(systemImage: symbol).foregroundStyle(.tint).accessibilityHidden(true)
             } else {
@@ -136,6 +145,15 @@ struct BrewAppsView: View {
         }
         .padding(.vertical, 4)
         .contentShape(.rect)
+    }
+
+    private func status(for app: BrewLocalApp, update: AppStoreUpdates.Update?) -> String {
+        if update != nil { return browser.appSource == .appStore ? "Update available" : "App Store update" }
+        if browser.appSource == .appStore, let report = browser.appStore.report {
+            if report.unverifiedApps.contains(app.url) { return "Unverified" }
+            if report.incompatibleApps.contains(app.url) { return "Requires newer macOS" }
+        }
+        return app.source.title
     }
 
     private func refresh() {

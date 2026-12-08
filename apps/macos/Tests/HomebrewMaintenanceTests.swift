@@ -8,6 +8,19 @@ struct HomebrewMaintenanceTests {
     private let executable = URL(fileURLWithPath: "/fixture/bin/brew")
     private let empty = #"{"formulae":[],"casks":[]}"#
 
+    @Test func storeCheckIsExplicitAndFailureDoesNotBlockRetry() async {
+        var calls = 0
+        let store = AppStoreUpdateModel {
+            calls += 1
+            throw URLError(.notConnectedToInternet)
+        }
+        #expect(calls == 0 && !store.checking && !store.failed && store.report == nil)
+        await store.check()
+        #expect(store.failed && !store.checking && store.report == nil)
+        await store.check()
+        #expect(calls == 2 && !store.checking)
+    }
+
     @Test func updatesOnlyTheReviewedKindAndSkipsPinnedOrExternallyUpdatedItems() async throws {
         let tool = try #require(BrewPackageID(name: "demo", kind: .formula))
         let app = try #require(BrewPackageID(name: "demo", kind: .cask))

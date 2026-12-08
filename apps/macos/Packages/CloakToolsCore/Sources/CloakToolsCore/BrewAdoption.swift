@@ -53,36 +53,17 @@ public struct BrewAppInventory: Sendable {
     }
 
     public func apps(in catalog: BrewCatalog) -> [BrewLocalApp] {
-        let fm = FileManager.default
-        let shared = URL(fileURLWithPath: "/Applications", isDirectory: true)
-        let personal = fm.homeDirectoryForCurrentUser.appendingPathComponent("Applications", isDirectory: true)
-        let system = URL(fileURLWithPath: "/System/Applications", isDirectory: true)
-        return apps(in: catalog, roots: [shared, personal, system], system: system)
+        apps(in: catalog, roots: InstalledApplication.roots, system: InstalledApplication.systemFolder)
     }
 
     func apps(in catalog: BrewCatalog, roots: [URL], system: URL) -> [BrewLocalApp] {
-        let fm = FileManager.default
         let byPath = Dictionary(grouping: matches.filter {
             catalog.contains($0.package) && !$0.package.isInstalled(in: catalog.installed)
         }, by: { $0.app.path })
-        var result: [BrewLocalApp] = []
-        for root in roots {
-            guard let files = fm.enumerator(at: root, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
-                                            options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { continue }
-            for case let url as URL in files where url.pathExtension.lowercased() == "app" {
-                guard let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
-                      values.isDirectory == true, values.isSymbolicLink != true else { continue }
-                let plist = url.appendingPathComponent("Contents/Info.plist")
-                guard let data = try? Data(contentsOf: plist),
-                      let info = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
-                      info["CFBundlePackageType"] as? String == "APPL" else { continue }
-                let version = info["CFBundleShortVersionString"] as? String ?? info["CFBundleVersion"] as? String ?? ""
-                let store = fm.fileExists(atPath: url.appendingPathComponent("Contents/_MASReceipt/receipt").path)
-                result.append(classify(url, version: version, system: root == system, store: store,
-                                       choices: byPath[url.path, default: []]))
-            }
+        return InstalledApplication.scan(roots: roots).map { app in
+            classify(app.url, version: app.version, system: app.root == system, store: app.hasReceipt,
+                     choices: byPath[app.url.path, default: []])
         }
-        return result.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
     func classify(_ url: URL, version: String, system: Bool, store: Bool, choices: [BrewAdoption]) -> BrewLocalApp {

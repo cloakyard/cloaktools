@@ -4,6 +4,7 @@ import SwiftUI
 @MainActor @Observable
 final class HomebrewBrowserState {
     enum Page { case maintenance, apps, packages }
+    let appStore = AppStoreUpdateModel()
     var page = Page.maintenance
     var appQuery = ""
     var appSource: BrewLocalApp.Source?
@@ -34,15 +35,18 @@ struct HomebrewView: View {
                         .focusedSceneValue(\.packageBrowser, browser)
                 }
             } else if model.hasLoaded {
-                ContentUnavailableView {
-                    Label("Install Homebrew", systemImage: "shippingbox")
-                } description: {
-                    Text("Homebrew manages command-line tools and apps. Open the downloaded Homebrew.pkg and follow the installer.")
-                } actions: {
-                    Link("Download Installer", destination: AppLinks.homebrewInstaller)
-                        .modifier(DialogActionStyle(prominent: true))
-                    Button("Check Again") { perform(.load) }
+                Form {
+                    Section("Install Homebrew") {
+                        Text("Homebrew manages command-line tools and apps. Open the downloaded Homebrew.pkg and follow the installer.")
+                        HStack {
+                            Button("Check Again") { perform(.load) }.modifier(DialogActionStyle())
+                            Link("Download Installer", destination: AppLinks.homebrewInstaller)
+                                .modifier(DialogActionStyle(prominent: true))
+                        }
+                    }
+                    AppStoreUpdatesSection(store: browser.appStore)
                 }
+                .formStyle(.grouped)
             } else {
                 ProgressView("Looking for Homebrew…")
             }
@@ -63,7 +67,15 @@ struct HomebrewView: View {
         }
         .onAppear { Task { await model.open() } }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await model.open(); if model.hasVendorChecks { await model.recheckVendorOperations() } } }
+            if phase == .active {
+                Task {
+                    if await browser.appStore.reconcileOnReturn(), browser.page == .apps, model.executable != nil {
+                        await model.perform(.apps)
+                    }
+                    await model.open()
+                    if model.hasVendorChecks { await model.recheckVendorOperations() }
+                }
+            }
         }
     }
 
@@ -158,6 +170,7 @@ struct HomebrewView: View {
                     }
                 }
             }
+            AppStoreUpdatesSection(store: browser.appStore)
             Section("Cleanup") {
                 reportRow(.storage, title: "Storage breakdown", subtitle: "Largest packages and estimated cleanup space.")
                 LabeledContent {
