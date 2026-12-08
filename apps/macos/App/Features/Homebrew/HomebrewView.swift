@@ -122,8 +122,7 @@ struct HomebrewView: View {
                 .padding(.vertical, 4)
                 ForEach(model.guided.filter { !$0.batch }) { step in
                     LabeledContent(step.package.displayName) {
-                        Button("Review…") { reviewingPackage = step.package }
-                            .buttonStyle(.bordered).buttonBorderShape(.capsule)
+                        BrewPackageActionButton(.review, package: step.package) { reviewingPackage = step.package }
                     }
                 }
                 BrewVendorFeedback(model: model)
@@ -269,10 +268,8 @@ struct HomebrewView: View {
                 } else if model.guided.contains(where: { $0.batch && $0.package.name == package.name && $0.package.kind == kind }) {
                     Text("Needs review").font(.callout).foregroundStyle(.secondary)
                 } else if let id = BrewPackageID(name: package.name, kind: kind) {
-                    Button("Update") { perform(.upgradePackage(id)) }
-                        .buttonStyle(.bordered).buttonBorderShape(.capsule)
+                    BrewPackageActionButton(.update, package: id) { perform(.upgradePackage(id)) }
                         .disabled(model.activity != nil)
-                        .accessibilityLabel("Update \(package.name)")
                 }
             } label: {
                 Text(package.name)

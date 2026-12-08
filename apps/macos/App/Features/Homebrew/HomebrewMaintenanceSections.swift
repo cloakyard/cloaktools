@@ -36,7 +36,7 @@ struct HomebrewMaintenanceSections: View {
                         ForEach(model.services) { service in
                             LabeledContent {
                                 if let p = service.package, service.user == nil || service.user == NSUserName() {
-                                    Menu("Manage") {
+                                    RowActionsMenu(title: "Manage \(service.name)") {
                                         if service.status != "started" {
                                             Button("Start") { change(.start, p) }
                                         }
@@ -45,8 +45,7 @@ struct HomebrewMaintenanceSections: View {
                                             Button("Restart") { change(.restart, p) }
                                         }
                                     }
-                                    .fixedSize().disabled(model.activity != nil)
-                                    .accessibilityLabel("Manage \(service.name)")
+                                    .disabled(model.activity != nil)
                                 }
                             } label: {
                                 Text(service.name)
@@ -115,11 +114,10 @@ struct BrewDependencyReviewView: View {
                     HStack {
                         Text(package.name).textSelection(.enabled)
                         Spacer()
-                        Button("Keep Installed") { Task { await model.perform(.keepDependency(package)) } }
-                            .buttonStyle(.bordered).buttonBorderShape(.capsule)
-                            .disabled(model.activity != nil)
-                            .accessibilityLabel("Keep \(package.name) installed")
-                            .help("Keep this formula during future dependency cleanups")
+                        BrewPackageActionButton(.keep, package: package) {
+                            Task { await model.perform(.keepDependency(package)) }
+                        }
+                        .disabled(model.activity != nil)
                     }
                     .listRowSeparator(.hidden)
                 }

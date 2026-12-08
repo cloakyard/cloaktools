@@ -46,3 +46,19 @@ import Testing
         else { initialFrames = frames }
     }
 }
+
+@MainActor @Test func packageRowActionsHaveStableSizesAndNamedSymbols() throws {
+    let package = try #require(BrewPackageID(name: "example", kind: .cask))
+    let actions = BrewPackageActionButton.Kind.allCases
+    #expect(Set(actions.map(\.symbol)).count == actions.count)
+    var size: NSSize?
+    for kind in actions {
+        #expect(NSImage(systemSymbolName: kind.symbol, accessibilityDescription: nil) != nil)
+        #expect(kind.title(for: package).contains(package.name))
+        let button = NSHostingView(rootView: BrewPackageActionButton(kind, package: package) {})
+        let fit = button.fittingSize
+        #expect(fit.width >= 28 && fit.height >= 28)
+        if let size { #expect(fit == size) }
+        else { size = fit }
+    }
+}

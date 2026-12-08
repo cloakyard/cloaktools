@@ -108,3 +108,9 @@ Run `HOMEBREW_NO_SUDO=1 HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_ANALYTICS=1 brew r
 The core suite passed 272 tests and the hosted suite passed 73. Tests cover argument validation, missing receipts, a refreshed package list, inclusion in update results and repeat protection. No personal app was adopted or upgraded during these checks.
 
 Debug and Release builds passed. The installed Release showed Adopt Apps beside the package count. The sheet displayed local icons, paths and versions. Searching by cask name opened a review with the official cask link, app location and both versions. Escape returned to the filtered list, Scan Again preserved the search and Close returned to Packages. The live check stopped before confirmation. No multi-cask selection was available in the final scan.
+
+## Package action icons · 8 December 2026
+
+In the installed Release, a search with one installed cask and five available packages showed a trash icon and five aligned download icons. The accessibility tree named each action, package and type. Clearing search restored the installed list. The Adopt Apps icon beside Refresh opened the matching sheet and Close returned to Packages. No packages were changed. The live catalog had no outstanding updates, so the individual update icon was checked in the hosted test.
+
+Debug and Release built successfully. All 272 core and 74 hosted tests passed. The new hosted check verifies that install, uninstall, review, update and keep use distinct available SF Symbols, name the package and have equal fitting sizes with at least a 28 pt target. Spoken VoiceOver was not tested.
