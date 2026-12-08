@@ -77,18 +77,35 @@ Dir.mktmpdir("cloaktools-adopt") do |temp|
   reject("versions differ") { adopt.call }
   raise "Recorded rejected cask" if cask.installed?
   staged = plist.dup
+  # A nonstandard mode must still use the normal App permission phase.
+  marker.chmod(0o664)
+  raise "Ignored writable file" if BrewAdoption.permissions_match?(target)
   # Model an App Management denial after Homebrew has linked the existing app.
   blocked = true
   Cask::Artifact::App.prepend(Module.new do
     define_method(:install_phase) do |**kwargs|
       super(**kwargs)
-      raise "chgrp: #{target}: Operation not permitted" if blocked
+      raise "Redundant app permission changes" unless blocked
+      raise "chgrp: #{target}: Operation not permitted"
     end
   end)
   reject("Operation not permitted") { adopt.call }
   raise "Recorded denied adoption" if cask.installed?
   raise "Damaged original app" unless target.stat.ino == inode && marker.read == "Original app"
   blocked = false
+  # A fully normalized bundle must succeed without invoking App's chmod/chgrp.
+  [target, target/"Contents"].each { |dir| dir.chmod(0o755) }
+  [marker, target/"Contents/Info.plist"].each { |file| file.chmod(0o644) }
+  # A link to a location outside the bundle must never be followed.
+  external = root/"External"
+  external.write("Unrelated file")
+  external.chmod(0o600)
+  (target/"Contents/Link").make_symlink(external)
+  raise "Missed normalized bundle" unless BrewAdoption.permissions_match?(target)
+  group = Cask::Caskroom.expected_caskroom_group
+  Cask::Caskroom.define_singleton_method(:expected_caskroom_group) { (target.stat.gid + 1).to_s }
+  raise "Missed mismatched group" if BrewAdoption.permissions_match?(target)
+  Cask::Caskroom.define_singleton_method(:expected_caskroom_group) { group }
   adopt.call
   raise "App replaced" unless target.stat.ino == inode && marker.read == "Original app"
   raise "Missing receipt" unless cask.installed_version == "1.0" && cask.tab.installed_on_request

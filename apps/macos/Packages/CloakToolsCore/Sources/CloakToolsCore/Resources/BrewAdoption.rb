@@ -2,6 +2,8 @@
 require "cask/cask_loader"
 require "cask/installer"
 require "digest"
+require "etc"
+require "find"
 require "json"
 require "open3"
 
@@ -128,14 +130,51 @@ module BrewAdoption
     end
   end
 
+  # Homebrew's App phase runs recursive chmod and chgrp even after adopting
+  # an existing bundle. macOS can reject a redundant chgrp on a protected app.
+  # Only use the underlying Moved adoption when both operations are no-ops.
+  def permissions_match?(target)
+    group = Cask::Caskroom.expected_caskroom_group
+    gid = group.match?(/\A\d+\z/) ? group.to_i : Etc.getgrnam(group).gid
+    Find.find(target.to_s, ignore_error: false) do |path|
+      stat = File.lstat(path)
+      return false unless stat.gid == gid
+      next if stat.symlink? # chgrp -h checks the link, chmod -R skips it.
+      return false unless stat.directory? || stat.file?
+      return false unless (stat.mode & 0o022).zero?
+      required = stat.directory? || (stat.mode & 0o111).positive? ? 0o555 : 0o444
+      return false unless (stat.mode & required) == required
+    end
+    true
+  rescue SystemCallError, ArgumentError
+    false
+  end
+
   def adopt(token, scope, stamp)
     cask = load_cask(token, scope)
     raise "Homebrew already manages this cask. Refresh Packages." if cask.installed?
     app = verify(cask, scope, stamp)
     raise "Homebrew already manages this app. Scan again." if managed_apps.key?(app.target.to_s)
     installer = Cask::Installer.new(cask, adopt: true, installed_on_request: true)
-    unless installer.respond_to?(:save_caskfile, true) && app.respond_to?(:adopted?)
+    unless installer.respond_to?(:save_caskfile, true) && installer.respond_to?(:install_artifacts, true) &&
+           installer.respond_to?(:artifacts, true) && app.respond_to?(:adopted?)
       raise "Update Homebrew before adopting apps."
+    end
+    # Homebrew recreates artifacts after merging the installation config.
+    # Specialize only this reviewed app, leaving the rest of the cask untouched.
+    installer.define_singleton_method(:install_artifacts) do |**options|
+      artifact = artifacts.grep(Cask::Artifact::App).fetch(0)
+      artifact.define_singleton_method(:install_phase) do |**phase|
+        raise "The app or cask changed. Scan for apps again." unless target == app.target
+        normalized = BrewAdoption.permissions_match?(target)
+        BrewAdoption.verify(cask, scope, stamp)
+        if normalized && phase[:adopt] && !phase[:force]
+          Cask::Artifact::Moved.instance_method(:install_phase).bind_call(self, **phase)
+        else
+          super(**phase)
+        end
+      end
+      super(**options)
     end
     installer.define_singleton_method(:stage) do
       if cask.installed? || cask.staged_path.exist? || cask.staged_path.symlink?

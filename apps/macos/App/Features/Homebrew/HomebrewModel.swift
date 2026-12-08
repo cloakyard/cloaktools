@@ -133,7 +133,7 @@ final class HomebrewModel {
 
         var guidance: String? {
             if needsAppManagement {
-                return "In System Settings → Privacy & Security → App Management, allow CloakTools to update apps. Then return here and try again."
+                return "Allow CloakTools in System Settings → Privacy & Security → App Management, then retry. If access is already on, check that your account can modify this app."
             }
             if let adoptionIssue { return adoptionIssue }
             if detail.contains("macOS could not verify the installer signature") {
