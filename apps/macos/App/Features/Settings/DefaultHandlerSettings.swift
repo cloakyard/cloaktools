@@ -77,7 +77,7 @@ struct DefaultHandlerSection: View {
     }
     private func roleRow(_ role: LinkRole) -> some View {
         HStack(spacing: 10) {
-            Image(systemName: role == .web ? "globe" : "envelope").font(.title3).foregroundStyle(.blue).frame(width: 26).accessibilityHidden(true)
+            Image(systemName: role == .web ? "globe" : "envelope").font(.title3).foregroundStyle(.tint).frame(width: 26).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(role == .web ? "Web links" : "Email links").fontWeight(.medium)
                 Text(settings.summary(role)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

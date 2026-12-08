@@ -181,20 +181,16 @@ struct MarkdownDigestView: View {
                                 }
                                 Spacer()
                                 Text("\(file.byteCount.formatted()) bytes").font(.caption).foregroundStyle(.secondary)
-                            }.tag(file.id).id(file.id).help(file.url.path)
+                            }.tag(file.id).id(file.id).help(file.url.path).listRowSeparator(.hidden)
                         }
-                    }.listStyle(.inset).frame(height: 124).accessibilityLabel("Digest files in document order")
+                    }.listStyle(.inset).scrollContentBackground(.hidden).frame(height: 124).accessibilityLabel("Digest files in document order")
                         .onChange(of: operation.selectedIndex) { if let id = operation.selectedID { proxy.scrollTo(id) } }
                 }
                 Divider()
-                HStack(spacing: 12) {
-                    Button("Add Files…", systemImage: "plus", action: operation.chooseFiles).disabled(operation.files.count >= MarkdownDigest.maximumFiles)
-                    Text("\(operation.files.count) files · \(operation.totalBytes.formatted()) bytes").font(.caption).foregroundStyle(.secondary)
-                    Spacer(minLength: 0)
-                    Button("Move Up", systemImage: "arrow.up") { operation.move(-1) }.labelStyle(.iconOnly).disabled(operation.selectedIndex == nil || operation.selectedIndex == 0).help("Move selected file up")
-                    Button("Move Down", systemImage: "arrow.down") { operation.move(1) }.labelStyle(.iconOnly).disabled(operation.selectedIndex == nil || operation.selectedIndex == operation.files.count - 1).help("Move selected file down")
-                    Button("Remove File", systemImage: "minus", action: operation.removeSelected).labelStyle(.iconOnly).disabled(operation.selectedID == nil).help("Remove selected file")
-                }.buttonStyle(.borderless).padding(10)
+                OrderedListActions(count: operation.files.count, selection: operation.selectedIndex,
+                                   limit: MarkdownDigest.maximumFiles,
+                                   summary: "\(operation.files.count) files · \(operation.totalBytes.formatted()) bytes",
+                                   add: operation.chooseFiles, move: operation.move, remove: operation.removeSelected)
             }
         }.background(Color(nsColor: .controlBackgroundColor), in: .rect(cornerRadius: 10))
             .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.separator.opacity(0.6)) }.disabled(operation.busy)

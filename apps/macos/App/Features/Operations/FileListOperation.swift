@@ -245,20 +245,16 @@ struct FileListView: View {
                                 }
                                 Spacer(minLength: 4)
                                 Text(item.size.map { "\($0.formatted()) bytes" } ?? "—").font(.caption).foregroundStyle(.secondary)
-                            }.tag(item.id).id(item.id).help(item.url.path)
+                            }.tag(item.id).id(item.id).help(item.url.path).listRowSeparator(.hidden)
                         }
-                    }.listStyle(.inset).accessibilityLabel("Selected items in export order")
+                    }.listStyle(.inset).scrollContentBackground(.hidden).accessibilityLabel("Selected items in export order")
                         .onChange(of: operation.selectedIndex) { if let id = operation.selectedID { proxy.scrollTo(id) } }
                 }
                 Divider()
-                HStack(spacing: 12) {
-                    Button("Add Items…", systemImage: "plus", action: operation.chooseItems).disabled(operation.items.count >= FileListExport.maximumItems)
-                    Button("Refresh", systemImage: "arrow.clockwise", action: operation.refresh).help("Read current metadata for the selected items again")
-                    Spacer(minLength: 0)
-                    Button("Move Up", systemImage: "arrow.up") { operation.move(-1) }.labelStyle(.iconOnly).disabled(operation.selectedIndex == nil || operation.selectedIndex == 0).help("Move selected item up")
-                    Button("Move Down", systemImage: "arrow.down") { operation.move(1) }.labelStyle(.iconOnly).disabled(operation.selectedIndex == nil || operation.selectedIndex == operation.items.count - 1).help("Move selected item down")
-                    Button("Remove Item", systemImage: "minus", action: operation.remove).labelStyle(.iconOnly).disabled(operation.selectedID == nil).help("Remove selected item")
-                }.buttonStyle(.borderless).padding(10)
+                OrderedListActions(count: operation.items.count, selection: operation.selectedIndex,
+                                   addTitle: "Add items…", limit: FileListExport.maximumItems,
+                                   refresh: operation.refresh, add: operation.chooseItems,
+                                   move: operation.move, remove: operation.remove)
             }
         }.background(Color(nsColor: .controlBackgroundColor)).disabled(operation.busy)
     }

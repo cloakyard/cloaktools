@@ -20,8 +20,8 @@ struct OptimizationView: View {
         VStack(alignment: .leading, spacing: 12) {
             DialogHeading(title: "Optimize Media", subtitle: "Review the size of each copy before saving.", symbol: "arrow.down.right.and.arrow.up.left")
             HStack {
-                if !review.rows.isEmpty { Button("Add Files…", systemImage: "plus", action: review.chooseFiles) }
-                Button("Paste", systemImage: "document.on.clipboard", action: review.addClipboard)
+                if !review.rows.isEmpty { InlineActionButton("Add files…", systemImage: "plus", action: review.chooseFiles) }
+                InlineActionButton("Paste from Clipboard", systemImage: "document.on.clipboard", action: review.addClipboard)
                 Menu {
                     Button("Standard") { review.recipe = nil; review.options = .init() }
                     ForEach(AppModel.shared.exportRecipes) { recipe in
@@ -43,7 +43,7 @@ struct OptimizationView: View {
                                            description: Text("Images, PDFs, video and audio can share a batch."))
                 } else {
                     List(review.rows) { row in item(row) }
-                        .listStyle(.inset)
+                        .listStyle(.inset).scrollContentBackground(.hidden)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -220,12 +220,17 @@ struct OptimizationView: View {
             Spacer()
             if let result = row.result { OptimizationDragHandle(result: result) }
             if let output = row.output {
-                ShowInFinderButton(url: output)
+                InlineActionButton("Show \(output.lastPathComponent) in Finder", systemImage: "folder") {
+                    NSWorkspace.shared.activateFileViewerSelecting([output])
+                }
             } else if let result = row.result {
-                if result.comparisonOriginal != nil { Button("Compare PDF…") { comparing = row } }
-                else { Button("Quick Look") { quickLook = result.previewURL } }
+                if result.comparisonOriginal != nil {
+                    InlineActionButton("Compare \(row.input.name)…", systemImage: "rectangle.split.2x1") { comparing = row }
+                } else {
+                    InlineActionButton("Quick Look for \(row.input.name)", systemImage: "eye") { quickLook = result.previewURL }
+                }
                 if UTType(filenameExtension: result.previewURL.pathExtension)?.conforms(to: .image) == true {
-                    Button("Copy") { review.copyImage(result) }
+                    InlineActionButton("Copy \(row.input.name)", systemImage: "doc.on.doc") { review.copyImage(result) }
                 }
             }
             RowActionsMenu(title: "Actions for \(row.input.name)") {
@@ -241,6 +246,6 @@ struct OptimizationView: View {
                 }
                 Button("Remove from Batch") { review.remove(row.id) }
             }.disabled(review.task.busy)
-        }.buttonStyle(.borderless).padding(.vertical, 3)
+        }.padding(.vertical, 3).listRowSeparator(.hidden)
     }
 }

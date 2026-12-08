@@ -38,17 +38,7 @@ struct BrewPackageActionButton: View {
     }
 
     var body: some View {
-        let title = kind.title(for: package)
-        Button(action: action) {
-            Label(title, systemImage: kind.symbol)
-                .labelStyle(.iconOnly)
-                .font(.title3)
-                .frame(width: 28, height: 28)
-                .contentShape(.rect)
-        }
-        .buttonStyle(.borderless)
-        .foregroundStyle(kind == .uninstall ? Color.secondary : Color.accentColor)
-        .help(title)
-        .accessibilityLabel(Text(title))
+        InlineActionButton(kind.title(for: package), systemImage: kind.symbol,
+                           secondary: kind == .uninstall, action: action)
     }
 }

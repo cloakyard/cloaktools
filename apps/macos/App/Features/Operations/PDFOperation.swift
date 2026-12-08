@@ -166,19 +166,15 @@ struct PDFOperationView: View {
                                             Text(item.sourceURL.lastPathComponent).lineLimit(1).truncationMode(.middle)
                                             Text(item.isImage ? "Image · A4 page" : "PDF · \(item.pageCount) \(item.pageCount == 1 ? "page" : "pages")").font(.caption).foregroundStyle(.secondary)
                                         }
-                                    }.padding(.vertical, 3).tag(item.id).id(item.id).help(item.sourceURL.path)
+                                    }.padding(.vertical, 3).tag(item.id).id(item.id).help(item.sourceURL.path).listRowSeparator(.hidden)
                                 }
-                            }.listStyle(.inset).frame(height: 174).accessibilityLabel("PDF source files in page order")
+                            }.listStyle(.inset).scrollContentBackground(.hidden).frame(height: 174).accessibilityLabel("PDF source files in page order")
                                 .onChange(of: operation.selectedIndex) { if let id = operation.selectedID { proxy.scrollTo(id) } }
                             }
                             Divider()
-                            HStack(spacing: 12) {
-                                Button("Add Files…", systemImage: "plus", action: operation.chooseFiles).buttonStyle(.borderless)
-                                Spacer()
-                                Button("Move Up", systemImage: "arrow.up") { operation.move(-1) }.labelStyle(.iconOnly).disabled(operation.selectedIndex == nil || operation.selectedIndex == 0).help("Move selected file up")
-                                Button("Move Down", systemImage: "arrow.down") { operation.move(1) }.labelStyle(.iconOnly).disabled(operation.selectedIndex == nil || operation.selectedIndex == operation.items.count - 1).help("Move selected file down")
-                                Button("Remove File", systemImage: "minus", action: operation.removeSelected).labelStyle(.iconOnly).disabled(operation.selectedID == nil).help("Remove selected file")
-                            }.buttonStyle(.borderless).padding(10)
+                            OrderedListActions(count: operation.items.count, selection: operation.selectedIndex,
+                                               limit: PDFAssembly.maximumFiles, isAtPageLimit: operation.pageCount >= PDFAssembly.maximumPages,
+                                               add: operation.chooseFiles, move: operation.move, remove: operation.removeSelected)
                         }.background(Color(nsColor: .controlBackgroundColor), in: .rect(cornerRadius: 10))
                             .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.primary.opacity(0.1)) }
                             .disabled(operation.busy)

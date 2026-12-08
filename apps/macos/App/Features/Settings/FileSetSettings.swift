@@ -12,13 +12,13 @@ struct FileSetSection: View {
             }
             ForEach(model.visibleFileSets) { set in
                 HStack(spacing: 10) {
-                    Image(systemName: "folder.badge.plus").foregroundStyle(.blue).accessibilityHidden(true)
+                    Image(systemName: "folder.badge.plus").foregroundStyle(.tint).frame(width: 22).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(set.title).fontWeight(.medium).lineLimit(1).help(set.title)
                         Text("\(set.entries.filter { $0.templateID != nil }.count) files · \(set.folderName)").font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
                     Spacer(minLength: 4)
-                    Button("Use…") { model.chooseFileSetFolder(set) }.accessibilityLabel("Use file set \(set.title)")
+                    InlineActionButton("Use file set \(set.title)…", systemImage: "play.circle") { model.chooseFileSetFolder(set) }
                     RowActionsMenu(title: "Actions for file set \(set.title)") {
                         Button("Edit & Review…") { model.chooseFileSetFolder(set) }
                         Button("Remove Saved Set…", role: .destructive) { removing = set }

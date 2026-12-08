@@ -14,7 +14,7 @@ struct FolderPresetSection: View {
             }
             ForEach(model.visibleFolderPresets) { preset in
                 HStack(spacing: 10) {
-                    Image(systemName: "folder.badge.gearshape").foregroundStyle(.blue).accessibilityHidden(true)
+                    Image(systemName: "folder.badge.gearshape").foregroundStyle(.tint).frame(width: 22).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(preset.title).fontWeight(.medium).lineLimit(1).help(preset.title)
                         Text(summary(preset)).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
@@ -22,7 +22,7 @@ struct FolderPresetSection: View {
                             .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle).help(preset.folder.path)
                     }
                     Spacer(minLength: 4)
-                    Button("Use…") { model.presentPreset(preset) }.accessibilityLabel("Use preset \(preset.title)")
+                    InlineActionButton("Use preset \(preset.title)…", systemImage: "play.circle") { model.presentPreset(preset) }
                     RowActionsMenu(title: "Actions for preset \(preset.title)") {
                         Button("Edit Preset…") { editing = preset }
                         Button("Remove Preset…", role: .destructive) { removing = preset }

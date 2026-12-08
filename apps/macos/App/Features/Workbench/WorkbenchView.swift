@@ -116,7 +116,8 @@ struct WorkbenchView: View {
                     }
                 } else if !navigation.isSearching && navigation.category == .finder {
                     ToolbarItem {
-                        Button("Finder Setup…", systemImage: "gearshape") { settings(.finder) }.labelStyle(.titleAndIcon)
+                        Button("Finder Setup…", systemImage: "gearshape") { settings(.finder) }
+                            .labelStyle(.iconOnly).help("Finder Setup…")
                     }
                 }
             }

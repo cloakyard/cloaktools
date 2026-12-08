@@ -118,7 +118,7 @@ struct SharingReviewView: View {
                 HStack {
                     Text("Files (\(review.files.count))").font(.headline)
                     Spacer()
-                    Button("Add Files…", action: review.chooseFiles)
+                    InlineActionButton("Add files…", systemImage: "plus", action: review.chooseFiles)
                 }
             }
             if review.files.isEmpty {
@@ -135,11 +135,13 @@ struct SharingReviewView: View {
                                 .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle).help(file.source.path)
                         }
                         if review.output == nil {
-                            Button { review.files.removeAll { $0.id == file.id } } label: { Image(systemName: "minus.circle") }
-                                .buttonStyle(.borderless).accessibilityLabel("Remove \(file.name)")
+                            InlineActionButton("Remove \(file.name) from collection", systemImage: "minus.circle", secondary: true) {
+                                review.files.removeAll { $0.id == file.id }
+                            }
                         }
-                    }.padding(.vertical, 3)
+                    }.padding(.vertical, 3).listRowSeparator(.hidden)
                 }
+                .listStyle(.inset).scrollContentBackground(.hidden)
                 if review.output == nil {
                     Text(nameProblem ?? "Duplicate names are numbered. Edit any copy name before saving.")
                         .font(.callout).foregroundStyle(nameProblem == nil ? Color.secondary : .red)
@@ -183,10 +185,20 @@ struct ComparisonReviewView: View {
                                 Text(description(for: item)).font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer(minLength: 6)
-                            if item.kind != .rightOnly { reveal("First", review.first, item.path) }
-                            if item.kind != .leftOnly { reveal("Second", review.second, item.path) }
-                        }.padding(.vertical, 3)
+                            if item.kind == .leftOnly || item.kind == .rightOnly {
+                                let folder = item.kind == .leftOnly ? review.first : review.second
+                                InlineActionButton("Show \(item.path) in \(folder.path)", systemImage: "folder") {
+                                    reveal(folder, item.path)
+                                }
+                            } else {
+                                RowActionsMenu(title: "Show \(item.path) in Finder") {
+                                    Button("Reveal in First Folder") { reveal(review.first, item.path) }
+                                    Button("Reveal in Second Folder") { reveal(review.second, item.path) }
+                                }
+                            }
+                        }.padding(.vertical, 3).listRowSeparator(.hidden)
                     }
+                    .listStyle(.inset).scrollContentBackground(.hidden)
                 }
             } else { Spacer() }
         } actions: {
@@ -211,8 +223,7 @@ struct ComparisonReviewView: View {
         }
     }
 
-    private func reveal(_ side: String, _ folder: URL, _ path: String) -> some View {
-        Button("Reveal in \(side)") { NSWorkspace.shared.activateFileViewerSelecting([folder.appendingPathComponent(path)]) }
-            .buttonStyle(.link).font(.caption).accessibilityLabel("Reveal \(path) in \(side)").help("Show in \(folder.path)")
+    private func reveal(_ folder: URL, _ path: String) {
+        NSWorkspace.shared.activateFileViewerSelecting([folder.appendingPathComponent(path)])
     }
 }

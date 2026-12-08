@@ -228,19 +228,18 @@ struct PDFPagesView: View {
                                     .frame(width: 78, height: 66).opacity(page.included ? 1 : 0.45)
                                 Text("Page \(page.id + 1)").font(.caption).foregroundStyle(page.included ? .primary : .secondary)
                             }
-                        }.padding(.vertical, 5).tag(page.id).id(page.id)
+                        }.padding(.vertical, 5).tag(page.id).id(page.id).listRowSeparator(.hidden)
                             .accessibilityElement(children: .contain).accessibilityLabel("Original page \(page.id + 1)")
                     }
-                  }.listStyle(.inset).accessibilityLabel("Pages in export order")
+                  }.listStyle(.inset).scrollContentBackground(.hidden).accessibilityLabel("Pages in export order")
                     .onChange(of: operation.focusedIndex) {
                         if let id = operation.focusedPageID { proxy.scrollTo(id) }
                     }
                 }
                 Divider()
-                HStack(spacing: 16) {
-                    Button("Move Page Up", systemImage: "arrow.up") { operation.move(-1) }.disabled(operation.focusedIndex == nil || operation.focusedIndex == 0)
-                    Button("Move Page Down", systemImage: "arrow.down") { operation.move(1) }.disabled(operation.focusedIndex == nil || operation.focusedIndex == operation.pages.count - 1)
-                }.labelStyle(.iconOnly).buttonStyle(.borderless).padding(10)
+                HStack(spacing: 6) {
+                    MoveSelectionButtons(selection: operation.focusedIndex, count: operation.pages.count, move: operation.move)
+                }.padding(.vertical, 4)
             }.frame(width: 150)
             Divider()
             VStack(spacing: 10) {
@@ -253,10 +252,10 @@ struct PDFPagesView: View {
                     PageThumbnail(image: operation.detailPageID == page.id ? (operation.detailPreview ?? operation.thumbnails[page.id]) : operation.thumbnails[page.id], quarterTurns: page.quarterTurns)
                         .accessibilityLabel("Preview of original page \(page.id + 1), rotated \(page.quarterTurns * 90) degrees clockwise")
                     HStack(spacing: 16) {
-                        Button("Rotate Page Left", systemImage: "rotate.left") { operation.rotate(-1) }
+                        InlineActionButton("Rotate page left", systemImage: "rotate.left") { operation.rotate(-1) }
                         Text("\(page.quarterTurns * 90)°").font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 34)
-                        Button("Rotate Page Right", systemImage: "rotate.right") { operation.rotate(1) }
-                    }.labelStyle(.iconOnly).buttonStyle(.borderless)
+                        InlineActionButton("Rotate page right", systemImage: "rotate.right") { operation.rotate(1) }
+                    }
                 } else {
                     Spacer()
                     Text(operation.busy ? "Preparing preview…" : "Choose a page to preview.").font(.callout).foregroundStyle(.secondary)

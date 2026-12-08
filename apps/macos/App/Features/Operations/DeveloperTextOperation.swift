@@ -147,7 +147,7 @@ struct DeveloperTextView: View {
                     Text("Input").fontWeight(.medium)
                     Text("· \(operation.input.utf8.count.formatted()) bytes").foregroundStyle(.secondary)
                     Spacer()
-                    Button("Clear") { operation.input = "" }.buttonStyle(.link).disabled(operation.input.isEmpty)
+                    InlineActionButton("Clear input", systemImage: "xmark.circle", secondary: true) { operation.input = "" }.disabled(operation.input.isEmpty)
                 }.font(.caption)
                 editor(text: $operation.input, editable: true, placeholder: inputPlaceholder, label: "Input")
             }.frame(maxHeight: .infinity)

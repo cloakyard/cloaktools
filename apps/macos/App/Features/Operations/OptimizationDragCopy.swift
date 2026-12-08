@@ -34,7 +34,8 @@ struct OptimizationDragHandle: View {
     let result: OptimizedMedia
     var body: some View {
         Image(systemName: "hand.draw")
-            .frame(width: 24, height: 24).contentShape(Rectangle())
+            .font(.title3).foregroundStyle(.secondary)
+            .frame(width: 28, height: 28).contentShape(.rect)
             .onDrag { Self.copyProvider(for: result) } preview: { Label(result.filename, systemImage: "doc") }
             .help("Drag the optimized copy to Finder or another app")
             .accessibilityLabel("Drag " + result.filename)

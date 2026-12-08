@@ -84,7 +84,7 @@ Source/Example previews are read-only. Copy Example writes only the prepared exa
 
 ## Text cleanup
 
-Text Cleanup processes text you type or paste locally in memory. Try Example inserts a fixed synthetic sample; it does not read the clipboard or files. Previewing preserves the original input and prepares separate output. No input, result or usage history is logged or saved automatically.
+Text Cleanup processes text you type or paste locally in memory. The example button inserts a fixed sample without reading the clipboard or files. Previewing preserves the original input and prepares separate output. No input, result or usage history is logged or saved automatically.
 
 Copy Result explicitly writes the full cleaned result to the system clipboard. Save Text creates a new UTF-8 file in the folder you choose, preserving existing filenames with numbered copies. Cloud-managed destinations may synchronize the output under their provider's policy. Closing the window discards its input, options and result. This changes whitespace only; it does not remove private information or detect secrets.
 
@@ -136,7 +136,7 @@ In development builds, opening Homebrew runs the installed package manager to re
 
 **Adopt Apps** compares app names in the shared and personal Applications folders with the official Homebrew cask catalog. Matching and bundle checks happen on your Mac. Homebrew can refresh catalog metadata. **View Cask** opens the selected cask’s page in your browser. Confirming **Adopt** lets Homebrew download the cask for verification, record a match and link any supporting tools shown in the review.
 
-Storage breakdown uses Homebrew’s local size report and cleanup preview. Choosing **Check** under Security advisories asks Homebrew to send formula source identifiers and versions or revisions to OSV.dev. Homebrew may also contact GitHub to verify fixes. **Update & Recheck** repeats the lookup after the update attempt. CloakTools keeps the report in memory.
+Storage breakdown uses Homebrew’s local size report and cleanup preview. Choosing the shield beside **Security advisories** asks Homebrew to send formula source identifiers and versions or revisions to OSV.dev. Homebrew may also contact GitHub to verify fixes. **Update & Recheck** repeats the lookup after the update attempt. CloakTools keeps the report in memory.
 
 Sparkle 2 checks for updates only when you choose Check for Updates or enable automatic checks in About settings. Automatic checks and automatic downloads are off by default. The app contacts its Cloakyard website for a signed update feed and GitHub Releases (including its asset delivery hosts) for update downloads. These providers receive ordinary request data such as your IP address, requested resource and the app/updater version in the user agent. No system profile, analytics, files or app activity are uploaded. Preferences and the last check time are stored locally. Downloads are signature-verified before extraction; optional automatic installation happens when the app quits.
 
