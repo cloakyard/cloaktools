@@ -38,11 +38,10 @@ struct BrewReportView: View {
             if let activity = model.activity {
                 ProgressView(activity.label).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let failure = model.maintenanceFailure {
-                VStack(alignment: .leading, spacing: 8) {
+                DialogDetails {
                     if let upgradeProblem { Text(upgradeProblem).font(.callout) }
-                    HomebrewFailureView(failure: failure)
+                    HomebrewFailureView(failure: failure, embeddedInDetails: true)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             } else if kind == .storage, let report = model.storage {
                 storage(report)
             } else if kind == .security, let report = model.advisoryReport {
@@ -128,16 +127,16 @@ struct BrewReportView: View {
         } else {
             "No known advisories found"
         }
-        return ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(summary).font(.headline)
-                    Text("\(report.checked) checked · Formulae only").font(.callout).foregroundStyle(.secondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(12).background(.background.secondary, in: .rect(cornerRadius: 12))
-                .accessibilityElement(children: .combine)
+        return VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(summary).font(.headline)
+                Text("\(report.checked) checked · Formulae only").font(.callout).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(12).background(.background.secondary, in: .rect(cornerRadius: 12))
+            .accessibilityElement(children: .combine)
 
+            DialogDetails(spacing: 14) {
                 if let upgradeProblem {
                     Label(upgradeProblem, systemImage: "exclamationmark.circle").font(.callout).textSelection(.enabled)
                 }
@@ -191,9 +190,7 @@ struct BrewReportView: View {
                 }
             }
             .padding(.horizontal, 2)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .scrollBounceBehavior(.basedOnSize)
     }
 
     @ViewBuilder private func updateStatus(for finding: BrewAdvisoryReport.Finding) -> some View {

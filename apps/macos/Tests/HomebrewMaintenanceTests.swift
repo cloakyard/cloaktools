@@ -8,6 +8,49 @@ struct HomebrewMaintenanceTests {
     private let executable = URL(fileURLWithPath: "/fixture/bin/brew")
     private let empty = #"{"formulae":[],"casks":[]}"#
 
+    @Test func storeCheckIsExplicitAndFailureDoesNotBlockRetry() async {
+        var calls = 0
+        let store = AppStoreUpdateModel {
+            calls += 1
+            throw URLError(.notConnectedToInternet)
+        }
+        #expect(calls == 0 && !store.checking && !store.failed && store.report == nil)
+        await store.check()
+        #expect(store.failed && !store.checking && store.report == nil)
+        await store.check()
+        #expect(calls == 2 && !store.checking)
+    }
+
+    @Test func appsToolbarOnlyRepeatsAnExplicitStoreCheckInTheStoreFilter() async {
+        var checks = 0
+        var scans = 0
+        let browser = HomebrewBrowserState(appStore: AppStoreUpdateModel {
+            checks += 1
+            throw URLError(.notConnectedToInternet)
+        })
+        let model = HomebrewModel(locate: { executable }) { command, _ in
+            switch command {
+            case .outdated: return empty
+            case .services: return "[]"
+            case .appInventory:
+                scans += 1
+                return #"{"managed":{},"matches":[]}"#
+            default: return ""
+            }
+        }
+        await model.open()
+        browser.appSource = .appStore
+        await browser.refreshApps(using: model)
+        #expect(scans == 1 && checks == 0)
+        await browser.appStore.check()
+        #expect(browser.refreshesAppStore && browser.appStore.failed)
+        await browser.refreshApps(using: model)
+        #expect(scans == 2 && checks == 2)
+        browser.appSource = nil
+        await browser.refreshApps(using: model)
+        #expect(scans == 3 && checks == 2 && !browser.refreshesAppStore)
+    }
+
     @Test func updatesOnlyTheReviewedKindAndSkipsPinnedOrExternallyUpdatedItems() async throws {
         let tool = try #require(BrewPackageID(name: "demo", kind: .formula))
         let app = try #require(BrewPackageID(name: "demo", kind: .cask))

@@ -46,7 +46,9 @@ import Testing
         else { initialFrames = frames }
     }
 
-    let state = HomebrewBrowserState()
+    let state = HomebrewBrowserState(appStore: AppStoreUpdateModel {
+        throw URLError(.notConnectedToInternet)
+    })
     let appHost = NSHostingView(rootView: BrewAppsView(model: model, browser: state))
     window.contentView = appHost
     let sources: [BrewLocalApp.Source?] = [nil] + BrewLocalApp.Source.allCases.map(Optional.some)
@@ -61,6 +63,16 @@ import Testing
         #expect(filter.indexOfSelectedItem == index)
         #expect(search.stringValue == state.appQuery)
         #expect([search.convert(search.bounds, to: appHost), filter.convert(filter.bounds, to: appHost)] == initialFrames)
+        if source == .appStore {
+            await state.appStore.check()
+            appHost.rootView = BrewAppsView(model: model, browser: state)
+            window.displayIfNeeded()
+            appHost.layoutSubtreeIfNeeded()
+            let checkedSearch = try #require(control(NSSearchField.self, in: appHost))
+            let checkedFilter = try #require(control(NSPopUpButton.self, in: appHost))
+            #expect([checkedSearch.convert(checkedSearch.bounds, to: appHost),
+                     checkedFilter.convert(checkedFilter.bounds, to: appHost)] == initialFrames)
+        }
     }
 }
 
@@ -97,4 +109,51 @@ import Testing
     }
     #expect(sizes[0] == sizes[1])
     #expect(sizes[0].height > 240 && sizes[0].height < 380)
+}
+
+@MainActor @Test func adoptionScrollsOnlyOverflowingGuidance() throws {
+    let model = HomebrewModel(locate: { nil })
+    let stamp = String(repeating: "a", count: 64)
+    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 380),
+                          styleMask: .borderless, backing: .buffered, defer: false)
+    func scrollAreas(in view: NSView) -> [NSScrollView] {
+        (view as? NSScrollView).map { [$0] } ?? view.subviews.flatMap { scrollAreas(in: $0) }
+    }
+
+    var initialFrame: NSRect?
+    for count in [1, 150] {
+        let summary = String(repeating: "Image editor. ", count: count)
+        let json = #"{"managed":{},"matches":[{"filename":"Example.app","scope":"shared","token":"example","installed":"1","version":"1","summary":"\#(summary)","helpers":true,"stamp":"\#(stamp)"}]}"#
+        let matches = try BrewAppInventory(output: json).matches
+        let sheet = try #require(BrewAdoptionView(model: model, choices: matches, query: ""))
+        let host = NSHostingView(rootView: sheet)
+        window.contentView = host
+        window.displayIfNeeded()
+        host.layoutSubtreeIfNeeded()
+        let areas = scrollAreas(in: host)
+        try #require(areas.count == 1)
+        let scroll = areas[0]
+        let frame = scroll.convert(scroll.bounds, to: host)
+        #expect(frame.height >= 110)
+        #expect(frame.height < host.bounds.height / 2)
+        #expect(frame.minY > 40 && frame.maxY < host.bounds.height - 40)
+        if let initialFrame { #expect(initialFrame == frame) }
+        else { initialFrame = frame }
+        let document = try #require(scroll.documentView)
+        #expect((document.bounds.height > scroll.contentSize.height + 1) == (count > 1))
+    }
+}
+
+@MainActor @Test func guidedDialogsStayCompactAndBoundLongExplanations() throws {
+    let model = HomebrewModel(locate: { nil })
+    let package = try #require(BrewPackageID(name: "example", kind: .cask))
+    func height(_ lines: Int) -> CGFloat {
+        let step = BrewGuidedAction(package: package, operation: .install, choice: .retry,
+                                    detail: String(repeating: "Please try again.\n", count: lines), batch: false)
+        return NSHostingView(rootView: BrewGuidedActionView(model: model, step: step) {}).fittingSize.height
+    }
+    let short = height(1)
+    let long = height(60)
+    #expect(short < 240)
+    #expect(long > short + 80 && long < 400)
 }

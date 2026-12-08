@@ -10,7 +10,7 @@ struct PrivacySettingsView: View {
                         .symbolRenderingMode(.hierarchical).foregroundStyle(.tint).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Privacy Policy").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                        Text("Updated 4 December 2026").font(.callout).foregroundStyle(.secondary)
+                        Text("Updated 9 December 2026").font(.callout).foregroundStyle(.secondary)
                     }
                 }
                 VStack(alignment: .leading, spacing: 12) {
@@ -77,6 +77,7 @@ struct PrivacySettingsView: View {
             }
             policySection("Updates") {
                 Text(UpdatePrivacyCopy.details)
+                Text("When you choose Check App Store, CloakTools sends numeric app IDs and the storefront region to Apple to compare public versions. Refreshing the App Store filter after that check repeats the lookup. Receipts and installed versions stay on this Mac. The App Store handles downloads and approval.")
                 Text("Homebrew can contact configured sources for metadata and downloads. Brewfile export writes package names and tap sources to the file you choose. Import compares that file locally before you approve changes. Starting or restarting a service also configures it to launch at login. An advisory check sends formula sources and versions or revisions to OSV.dev through Homebrew, which may also contact GitHub. Update & Recheck repeats the lookup. Reports stay in memory.")
             }
             policySection("Diagnostics and Removal") {

@@ -128,3 +128,23 @@ Debug and Release builds passed. The core suite passed 274 tests and the hosted 
 After App Management was enabled, a live retry still failed during a recursive group change. All entries already had Homebrew’s expected group and modes. The corrected runner checks the entire tree without following links. When no changes are needed it uses Homebrew’s underlying adoption phase for the reviewed app. Otherwise it retains Homebrew’s standard app permission handling.
 
 The disposable fixture verified a writable file, a group mismatch, an external symlink, denial and retry. The installed Release then successfully adopted the existing Updatest 3.1.2 bundle. The Apps row switched to Homebrew details. Homebrew listed the correct version, recorded installation on request and linked the original bundle. A before-and-after digest of paths, file identities, ownership, modes, symlink destinations and file contents matched. Deep signature verification passed. Debug and Release builds, all 274 core tests and 76 hosted tests passed.
+
+### Mac App Store update checks · 8 December 2026
+
+On macOS 27 the installed Release detected 11 apps with receipts. Two newer Mac versions matched both entries on the App Store’s Updates page. Three apps without matching Mac listings were marked unverified. Maintenance and the Apps source filter shared the check. Open Updates reached Apple’s Update All control. Selecting one app reached its product page with Update available. Refreshing the catalog repeated the same result. No update was started.
+
+Core tests cover region conversion, deduplication, batching, version comparison, bundle and platform matching, minimum macOS requirements, missing IDs and malformed responses. Hosted tests cover manual lookup, retry after a connection failure and Workbench search. An actual installation, change of Apple account, spoken VoiceOver and a Mac without Homebrew were not exercised.
+
+The initial status text could push the header above the toolbar. After adjusting wrapping, the sidebar, search control, source filter and status were visible before and after the check at 1000 × 752 pt. Debug and Release builds passed along with 278 core tests, 79 hosted tests and the Air design, portability and README checks.
+
+### App and package list refinement · 8 December 2026
+
+In the 1000 × 752 pt Workbench in light appearance, Maintenance showed three package updates and two App Store updates. The version changes and trailing actions aligned across the two sections. All Apps showed 110 apps, with the source under each name. The App Store filter showed two updates first, six current apps and three unverified apps. A Command-F search narrowed the list to two updates and one current app. Clearing the search restored all three groups and retained the source filter. No package or app update was started.
+
+Core tests check that a different path or changed version cannot inherit an earlier update or current status. The current, available, incompatible and unverified cases use the same report as Maintenance. This pass did not exercise spoken VoiceOver or dark appearance.
+
+### App Management navigation and refresh · 9 December 2026
+
+The sidebar, navigation title and Workbench search now use App Management. Hosted tests cover searches for the new name, Homebrew, brew and App Store updates. They also verify the Apps toolbar rescans locally before an explicit check, repeats the lookup only in the App Store filter after the first request, and retries after a simulated connection failure. Search and filter frames matched across Apps and Packages at 520 pt, including the transition from Check App Store to Open App Store after a failed lookup.
+
+At 1000 × 752 pt in light appearance, verified the separate Homebrew and App Store summaries with actions below each one. In Apps, the App Store filter showed a single toolbar refresh. The first explicit check put the app count, check time and Open App Store in the heading row. Refresh preserved the selected filter and update groups. No app or package update was started. Dark appearance and spoken VoiceOver were not exercised.

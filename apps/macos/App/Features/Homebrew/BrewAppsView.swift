@@ -35,7 +35,8 @@ struct BrewAppsView: View {
                 searchHelp: "Search by app name or Homebrew cask",
                 selection: $browser.appSource, options: [(nil, "All Apps")] +
                     BrewLocalApp.Source.allCases.map { ($0, $0.title) },
-                filterLabel: "App source", filterHelp: "Filter by source or adoption availability"
+                filterLabel: "App source", filterHelp: "Filter by source or adoption availability",
+                appStore: browser.appSource == .appStore ? browser.appStore : nil
             )
             if adopting == nil, let activity = model.activity {
                 OperationFeedback(activity: model.activityLabel ?? activity.label)
@@ -45,15 +46,37 @@ struct BrewAppsView: View {
                     Text("Showing the last app list. Retry to verify what’s installed.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
-                Button("Retry", action: refresh).disabled(model.activity != nil)
+                Button("Retry", action: scanApps).disabled(model.activity != nil)
             } else if let notice = model.appNotice {
                 Label(notice, systemImage: "info.circle").font(.callout)
             }
+            if browser.appSource == .appStore {
+                if browser.appStore.checking {
+                    OperationFeedback(activity: "Checking the App Store…")
+                } else if browser.appStore.failed {
+                    InlineError(message: browser.appStore.report == nil
+                        ? "Couldn’t check the App Store. Use Refresh in the toolbar to retry."
+                        : "Couldn’t check the App Store. Showing the last results. Use Refresh to retry.")
+                }
+            }
             if let apps, !apps.isEmpty {
-                List(apps) { app in row(app) }
-                    .listStyle(.inset).scrollContentBackground(.hidden)
-                    .accessibilityLabel("Installed apps and Homebrew status")
-                    .id(browser.appQuery).id(browser.appSource)
+                List {
+                    if browser.appSource == .appStore, let report = browser.appStore.report {
+                        let groups = Dictionary(grouping: apps) { report.status(for: $0.url, version: $0.version) }
+                        let statuses = AppStoreUpdates.Status.allCases.filter { groups[$0] != nil }
+                        ForEach(statuses, id: \.self) { status in
+                            let members = groups[status, default: []]
+                            BrewListHeading(title: "\(status.title) · \(members.count.formatted())",
+                                            topSpacing: status == statuses.first ? 0 : 12)
+                            ForEach(members) { row($0) }
+                        }
+                    } else {
+                        ForEach(apps) { row($0) }
+                    }
+                }
+                .listStyle(.inset).scrollContentBackground(.hidden)
+                .accessibilityLabel("Installed apps")
+                .id(browser.appQuery).id(browser.appSource)
             } else if apps != nil && model.activity == nil && model.appFailure?.action != .apps {
                 let filtered = searching || browser.appSource != nil
                 ContentUnavailableView {
@@ -63,8 +86,6 @@ struct BrewAppsView: View {
                 } actions: {
                     if filtered {
                         Button("Show All Apps") { browser.appQuery = ""; browser.appSource = nil }
-                    } else {
-                        Button("Refresh Apps", action: refresh)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -77,9 +98,14 @@ struct BrewAppsView: View {
         .onChange(of: model.activity) { scanIfIdle() }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("Refresh Apps", systemImage: "arrow.clockwise", action: refresh)
-                    .help("Rescan installed apps and Homebrew casks")
-                    .disabled(model.activity != nil)
+                Button(browser.refreshesAppStore ? "Refresh Apps and Check App Store" : "Refresh Apps",
+                       systemImage: "arrow.clockwise") {
+                    Task { await browser.refreshApps(using: model) }
+                }
+                .help(browser.refreshesAppStore
+                    ? "Rescan installed apps and check Apple’s catalog for updates"
+                    : "Rescan installed apps and Homebrew casks")
+                .disabled(model.activity != nil || browser.appStore.checking)
             }
             .visibilityPriority(.low)
         }
@@ -93,58 +119,80 @@ struct BrewAppsView: View {
     }
 
     private func row(_ app: BrewLocalApp) -> some View {
-        let managed = app.owner != nil
-        let actionable = managed || !app.choices.isEmpty
-        let action = managed ? "Show Homebrew details for \(app.name)" : "Review adoption of \(app.name)…"
+        let source = browser.appSource == nil ? app.source.title : nil
         let path = (app.url.path as NSString).abbreviatingWithTildeInPath
         return Group {
-            if actionable {
+            if app.source == .appStore, let update = browser.appStore.report?.update(for: app.url, version: app.version) {
+                AppStoreUpdateRow(update: update, store: browser.appStore, source: source)
+            } else if app.owner != nil || !app.choices.isEmpty {
+                let action = app.owner != nil ? "Show Homebrew details for \(app.name)" : "Review adoption of \(app.name)…"
                 Button {
-                    if let owner = app.owner { details = owner } else { adopting = app }
+                    if let owner = app.owner { details = owner }
+                    else { adopting = app }
                 } label: {
-                    rowContent(app, symbol: managed ? "info.circle" : "plus.circle")
+                    InstalledAppLabel(url: app.url, version: app.version, source: source,
+                                      symbol: app.owner != nil ? "info.circle" : "plus.circle")
                 }
                 .buttonStyle(.plain)
                 .help("\(action)\n\(path)")
                 .accessibilityLabel(Text(action))
                 .accessibilityValue(Text([app.version, app.source.title].filter { !$0.isEmpty }.joined(separator: ", ")))
-                .disabled(!managed && (!model.canChangePackages || model.appFailure?.action == .apps))
+                .disabled(!app.choices.isEmpty && (!model.canChangePackages || model.appFailure?.action == .apps))
             } else {
-                rowContent(app, symbol: nil).help(path)
-                    .accessibilityElement(children: .combine)
+                InstalledAppLabel(url: app.url, version: app.version, source: source)
+                    .help(path).accessibilityElement(children: .combine)
             }
         }
+        .padding(.vertical, 3)
         .listRowSeparator(.hidden)
     }
 
-    private func rowContent(_ app: BrewLocalApp, symbol: String?) -> some View {
-        HStack(spacing: 10) {
-            Image(nsImage: NSWorkspace.shared.icon(forFile: app.url.path))
-                .resizable().frame(width: 34, height: 34).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(app.name).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
-                Text(app.version.isEmpty ? app.url.deletingLastPathComponent().lastPathComponent : app.version)
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            }
-            Spacer(minLength: 4)
-            Text(app.source.title).font(.callout).foregroundStyle(.secondary).fixedSize()
-            if let symbol {
-                InlineActionIcon(systemImage: symbol).foregroundStyle(.tint).accessibilityHidden(true)
-            } else {
-                Color.clear.frame(width: 28, height: 28).accessibilityHidden(true)
-            }
-        }
-        .padding(.vertical, 4)
-        .contentShape(.rect)
-    }
-
-    private func refresh() {
+    private func scanApps() {
         Task { await model.perform(.apps) }
     }
 
     private func scanIfIdle() {
         guard needsScan, model.activity == nil else { return }
         needsScan = false
-        refresh()
+        scanApps()
+    }
+}
+
+private extension AppStoreUpdates.Status {
+    var title: String {
+        switch self {
+        case .available: "Updates available"
+        case .current: "Up to date"
+        case .incompatible: "Requires newer macOS"
+        case .unverified: "Unverified"
+        case .unchecked: "Not checked"
+        }
+    }
+}
+
+struct InstalledAppLabel: View {
+    let url: URL
+    let version: String
+    let source: String?
+    var latest: String?
+    var symbol: String?
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
+                .resizable().frame(width: 34, height: 34).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(url.deletingPathExtension().lastPathComponent)
+                    .fontWeight(.medium).lineLimit(1).truncationMode(.middle)
+                BrewVersionLabel(source: source,
+                                 installed: version.isEmpty ? url.deletingLastPathComponent().lastPathComponent : version,
+                                 latest: latest)
+            }
+            Spacer(minLength: 4)
+            if let symbol {
+                InlineActionIcon(systemImage: symbol).foregroundStyle(.tint).accessibilityHidden(true)
+            }
+        }
+        .contentShape(.rect)
     }
 }

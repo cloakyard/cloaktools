@@ -28,13 +28,18 @@ struct BrewGuidedActionView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             DialogHeading(title: heading.0, subtitle: subtitle, symbol: heading.1)
-            explanation
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if let activity = model.activity { OperationFeedback(activity: model.activityLabel ?? activity.label) }
-            if let issue = step.operation == .update ? model.maintenanceFailure : model.packageFailure {
-                HomebrewFailureView(failure: issue)
+            if case .replace(let installer, let previous, _) = step.choice {
+                BrewVersionSummary(installed: previous, latest: installer.version)
             }
+            DialogDetails {
+                explanation
+                if let issue = step.operation == .update ? model.maintenanceFailure : model.packageFailure {
+                    HomebrewFailureView(failure: issue, embeddedInDetails: true)
+                }
+            }
+            .frame(maxHeight: 184)
+            .id(step.package)
+            if let activity = model.activity { OperationFeedback(activity: model.activityLabel ?? activity.label) }
             DialogFooter {
                 Button(step.batch ? "Close" : "Cancel") {
                     if step.batch { close() } else { model.skip(step) }
@@ -67,11 +72,8 @@ struct BrewGuidedActionView: View {
                 Text("Homebrew can install \(step.package.displayName) in your personal Applications folder and manage its updates.")
                 Label("~/Applications", systemImage: "folder").font(.callout).foregroundStyle(.secondary)
             }
-        case .replace(let installer, let previous, let review):
-            VStack(alignment: .leading, spacing: 12) {
-                Text("This update removes \(review.bundles.formatted(.list(type: .and))) first. macOS will ask you to approve the replacement.")
-                BrewVersionSummary(installed: previous, latest: installer.version)
-            }
+        case .replace(_, _, let review):
+            Text("This update removes \(review.bundles.formatted(.list(type: .and))) first. macOS will ask you to approve the replacement.")
         default:
             Text(step.detail).textSelection(.enabled)
         }

@@ -62,37 +62,38 @@ struct CopyOperationView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             DialogHeading(title: "Copy file names or paths", subtitle: "Choose what to put on the clipboard.", symbol: "list.clipboard")
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack(spacing: 14) {
-                        Text("Copy as").foregroundStyle(.secondary)
-                        Picker("Copy format", selection: $operation.format) {
-                            ForEach(operation.formats) { format in Text(format.title).tag(format) }
-                        }.labelsHidden()
-                        Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 14) {
+                    Text("Copy as").foregroundStyle(.secondary)
+                    Picker("Copy format", selection: $operation.format) {
+                        ForEach(operation.formats) { format in Text(format.title).tag(format) }
+                    }.labelsHidden()
+                    Spacer(minLength: 0)
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("Clipboard preview · \(operation.selection.files.count) selected \(operation.selection.files.count == 1 ? "item" : "items")")
+                        Spacer()
+                        Text("\(operation.content.utf8.count.formatted()) bytes")
+                    }.font(.caption).foregroundStyle(.secondary)
+                    ScrollView([.horizontal, .vertical]) {
+                        Text(operation.preview).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Text("Clipboard preview · \(operation.selection.files.count) selected \(operation.selection.files.count == 1 ? "item" : "items")")
-                            Spacer()
-                            Text("\(operation.content.utf8.count.formatted()) bytes")
-                        }.font(.caption).foregroundStyle(.secondary)
-                        ScrollView([.horizontal, .vertical]) {
-                            Text(operation.preview).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }.frame(height: 112).accessibilityLabel("Text to copy")
-                    }.modifier(DialogCard())
-                    Text(operation.truncated ? "Preview shows the first 8,192 characters. Copy includes the full text." : operation.format.detail)
-                        .font(.caption).foregroundStyle(.secondary)
-                    Button("Export as CSV or Markdown…") {
-                        let files = operation.selection.files
-                        close()
-                        AppModel.shared.presentFileList(files)
-                    }.buttonStyle(.link)
-                    if operation.copied { Label("Copied to clipboard.", systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
-                    if let error = operation.error { InlineError(message: error) }
-                }.frame(maxWidth: .infinity, alignment: .leading)
-            }.scrollBounceBehavior(.basedOnSize)
+                        .scrollBounceBehavior(.basedOnSize, axes: [.horizontal, .vertical])
+                        .frame(minHeight: 36, idealHeight: 112, maxHeight: .infinity)
+                        .accessibilityLabel("Text to copy")
+                }.modifier(DialogCard())
+                Text(operation.truncated ? "Preview shows the first 8,192 characters. Copy includes the full text." : operation.format.detail)
+                    .font(.caption).foregroundStyle(.secondary)
+                Button("Export as CSV or Markdown…") {
+                    let files = operation.selection.files
+                    close()
+                    AppModel.shared.presentFileList(files)
+                }.buttonStyle(.link)
+                if operation.copied { Label("Copied to clipboard.", systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
+                OperationFeedback(error: operation.error)
+            }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             if !operation.copied { Text("Replaces current clipboard.").font(.caption).foregroundStyle(.secondary) }
             DialogFooter {
                 Button("Close", action: close).keyboardShortcut(.cancelAction).modifier(DialogActionStyle())

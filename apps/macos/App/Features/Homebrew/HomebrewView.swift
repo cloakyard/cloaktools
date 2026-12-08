@@ -4,12 +4,29 @@ import SwiftUI
 @MainActor @Observable
 final class HomebrewBrowserState {
     enum Page { case maintenance, apps, packages }
+    let appStore: AppStoreUpdateModel
     var page = Page.maintenance
     var appQuery = ""
     var appSource: BrewLocalApp.Source?
     var query = ""
     var searchRequest = 0
     var kind: BrewPackageKind?
+
+    init(appStore: AppStoreUpdateModel = AppStoreUpdateModel()) {
+        self.appStore = appStore
+    }
+
+    // The first lookup is explicit. Automatic scans and other filters stay local.
+    var refreshesAppStore: Bool {
+        appSource == .appStore && appStore.hasRequestedCheck
+    }
+
+    func refreshApps(using model: HomebrewModel) async {
+        guard model.activity == nil, !appStore.checking else { return }
+        let checkStore = refreshesAppStore
+        await model.perform(.apps)
+        if checkStore { await appStore.check() }
+    }
 }
 
 struct HomebrewView: View {
@@ -34,15 +51,18 @@ struct HomebrewView: View {
                         .focusedSceneValue(\.packageBrowser, browser)
                 }
             } else if model.hasLoaded {
-                ContentUnavailableView {
-                    Label("Install Homebrew", systemImage: "shippingbox")
-                } description: {
-                    Text("Homebrew manages command-line tools and apps. Open the downloaded Homebrew.pkg and follow the installer.")
-                } actions: {
-                    Link("Download Installer", destination: AppLinks.homebrewInstaller)
-                        .modifier(DialogActionStyle(prominent: true))
-                    Button("Check Again") { perform(.load) }
+                Form {
+                    Section("Install Homebrew") {
+                        Text("Homebrew manages command-line tools and apps. Open the downloaded Homebrew.pkg and follow the installer.")
+                        HStack {
+                            Button("Check Again") { perform(.load) }.modifier(DialogActionStyle())
+                            Link("Download Installer", destination: AppLinks.homebrewInstaller)
+                                .modifier(DialogActionStyle(prominent: true))
+                        }
+                    }
+                    AppStoreUpdatesSection(store: browser.appStore)
                 }
+                .formStyle(.grouped)
             } else {
                 ProgressView("Looking for Homebrew…")
             }
@@ -50,7 +70,7 @@ struct HomebrewView: View {
         .toolbar {
             if model.executable != nil {
                 ToolbarItem(placement: .principal) {
-                    Picker("Homebrew section", selection: $browser.page) {
+                    Picker("App Management section", selection: $browser.page) {
                         Text("Maintenance").tag(HomebrewBrowserState.Page.maintenance)
                         Text("Apps").tag(HomebrewBrowserState.Page.apps)
                         Text("Packages").tag(HomebrewBrowserState.Page.packages)
@@ -63,7 +83,15 @@ struct HomebrewView: View {
         }
         .onAppear { Task { await model.open() } }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await model.open(); if model.hasVendorChecks { await model.recheckVendorOperations() } } }
+            if phase == .active {
+                Task {
+                    if await browser.appStore.reconcileOnReturn(), browser.page == .apps, model.executable != nil {
+                        await model.perform(.apps)
+                    }
+                    await model.open()
+                    if model.hasVendorChecks { await model.recheckVendorOperations() }
+                }
+            }
         }
     }
 
@@ -78,7 +106,7 @@ struct HomebrewView: View {
         } == true
         return Form {
             if let failure = model.maintenanceFailure { Section { HomebrewFailureView(failure: failure) } }
-            Section("Package updates") {
+            Section("Homebrew updates") {
                 VStack(alignment: .leading, spacing: 8) {
                     if let updates = model.updates {
                         let count = updates.availableCount
@@ -158,6 +186,7 @@ struct HomebrewView: View {
                     }
                 }
             }
+            AppStoreUpdatesSection(store: browser.appStore)
             Section("Cleanup") {
                 reportRow(.storage, title: "Storage breakdown", subtitle: "Largest packages and estimated cleanup space.")
                 LabeledContent {
@@ -232,6 +261,7 @@ struct HomebrewView: View {
                         Text(review.output).font(.caption.monospaced()).textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading).padding(10)
                     }
+                    .scrollBounceBehavior(.basedOnSize)
                     .frame(height: 160)
                     .background(.background.secondary, in: .rect(cornerRadius: 8))
                 }
@@ -267,7 +297,16 @@ struct HomebrewView: View {
 
     private func packages(_ packages: [BrewPackage], kind: BrewPackageKind) -> some View {
         ForEach(packages, id: \.name) { package in
-            LabeledContent {
+            HStack(spacing: 10) {
+                BrewPackageIcon(kind: kind)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(package.name).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
+                    BrewVersionLabel(source: kind == .formula ? "Formula" : "Cask",
+                                     installed: package.installedVersions.joined(separator: ", "),
+                                     latest: package.currentVersion)
+                }
+                .accessibilityElement(children: .combine)
+                Spacer(minLength: 4)
                 if package.pinned == true {
                     Label("Pinned", systemImage: "pin").font(.callout).foregroundStyle(.secondary)
                 } else if model.guided.contains(where: { $0.batch && $0.package.name == package.name && $0.package.kind == kind }) {
@@ -276,9 +315,6 @@ struct HomebrewView: View {
                     BrewPackageActionButton(.update, package: id) { perform(.upgradePackage(id)) }
                         .disabled(model.activity != nil)
                 }
-            } label: {
-                Text(package.name)
-                Text("\(kind == .formula ? "Formula" : "Cask") · \(package.installedVersions.joined(separator: ", ")) → \(package.currentVersion)")
             }
         }
     }

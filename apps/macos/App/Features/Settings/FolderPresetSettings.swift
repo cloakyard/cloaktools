@@ -67,45 +67,41 @@ struct FolderPresetEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             DialogHeading(title: "Folder preset", subtitle: "A familiar starting point for your next file.", symbol: "folder.badge.gearshape")
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 12) {
-                        GridRow {
-                            Text("Preset name").foregroundStyle(.secondary)
-                            TextField("e.g. Work notes", text: $draft.title).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle)
-                                .focused($titleFocused).accessibilityLabel("Preset name")
-                        }
-                        GridRow {
-                            Text("File type").foregroundStyle(.secondary)
-                            Picker("File type or saved template", selection: $draft.templateID) {
-                                ForEach(sources) { Text($0.title).tag($0.id) }
-                                if source == nil { Text("Saved template unavailable").tag(draft.templateID) }
-                            }.labelsHidden()
-                        }
-                        GridRow {
-                            Text("File name").foregroundStyle(.secondary)
-                            HStack(spacing: 6) {
-                                TextField("Name without extension", text: $draft.name).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle)
-                                    .accessibilityLabel("Preset file name, without extension")
-                                if let source { Text(".\(source.fileExtension)").foregroundStyle(.secondary) }
-                            }
-                        }
-                    }.modifier(DialogCard())
-                    VStack(alignment: .leading, spacing: 10) {
-                        if isProgramming {
-                            Picker("Programming content", selection: $draft.starterPolicy) {
-                                ForEach(FolderStarterPolicy.allCases) { Text($0.title).tag($0) }
-                            }
-                        }
-                        if let source {
-                            Label(source.contentDescription(using: draft.preferences(from: preferences)), systemImage: "doc")
-                                .font(.callout).foregroundStyle(.secondary)
-                        }
-                        Text(isProgramming ? "Global Hello World Off and disabled language choices always create blank code. This preset cannot turn them on." : "Saved templates keep their exact contents. Structured files retain a valid blank format.")
-                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    }.frame(maxWidth: .infinity, alignment: .leading)
-                }.frame(maxWidth: .infinity, alignment: .leading)
-            }.scrollBounceBehavior(.basedOnSize)
+            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 12) {
+                GridRow {
+                    Text("Preset name").foregroundStyle(.secondary)
+                    TextField("e.g. Work notes", text: $draft.title).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle)
+                        .focused($titleFocused).accessibilityLabel("Preset name")
+                }
+                GridRow {
+                    Text("File type").foregroundStyle(.secondary)
+                    Picker("File type or saved template", selection: $draft.templateID) {
+                        ForEach(sources) { Text($0.title).tag($0.id) }
+                        if source == nil { Text("Saved template unavailable").tag(draft.templateID) }
+                    }.labelsHidden()
+                }
+                GridRow {
+                    Text("File name").foregroundStyle(.secondary)
+                    HStack(spacing: 6) {
+                        TextField("Name without extension", text: $draft.name).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle)
+                            .accessibilityLabel("Preset file name, without extension")
+                        if let source { Text(".\(source.fileExtension)").foregroundStyle(.secondary) }
+                    }
+                }
+            }.modifier(DialogCard())
+            DialogDetails {
+                if isProgramming {
+                    Picker("Programming content", selection: $draft.starterPolicy) {
+                        ForEach(FolderStarterPolicy.allCases) { Text($0.title).tag($0) }
+                    }
+                }
+                if let source {
+                    Label(source.contentDescription(using: draft.preferences(from: preferences)), systemImage: "doc")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
+                Text(isProgramming ? "Global Hello World Off and disabled language choices always create blank code. This preset cannot turn them on." : "Saved templates keep their exact contents. Structured files retain a valid blank format.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
             DestinationRow(folder: draft.folder, change: chooseFolder)
             OperationFeedback(error: error)
             Text("Saves choices, not a file.").font(.caption).foregroundStyle(.secondary)
