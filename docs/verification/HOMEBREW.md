@@ -98,3 +98,13 @@ The package search field and type filter held their positions across the install
 Both the installer and developer website handoffs named the package in the sheet. Continue Installation showed stale-version guidance above the footer, with the versions still visible. Opening a staged installer from Storage kept the decision in the same sheet, and Cancel returned to its package details. Return and Command-Return each submitted a reviewed Brewfile exactly once in separate runs. Escape dismissed the review. [Installer review after the fix](images/homebrew-batch-installer-reviewed.png)
 
 The installed Release was checked again in the same 1000 × 752 pt Workbench. The search field stayed at y = 158.5 pt and the filter at y = 156.5 pt when the last result disappeared. Additional native UI checks used fixture data in light and dark appearances at 540 and 820 pt window widths. Package installations, removals and developer handoffs were simulated. Both Debug and Release builds passed, along with 271 core tests and 72 hosted tests.
+
+## Adopt Apps · 8 December 2026
+
+On macOS 27.2.1 with Homebrew 7.0.20, a read-only scan found 11 potential matches after excluding paths already managed under other cask names. A separate Homebrew process revalidated all 11 selections. A name match alone only qualifies an app for review.
+
+Run `HOMEBREW_NO_SUDO=1 HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_ANALYTICS=1 brew ruby -- "$PWD/scripts/fixtures/brew-adoption.rb"` to exercise adoption in temporary Applications and Caskroom directories. The fixture supplies a local recipe and substitutes a prepared download for network access. Homebrew’s installer kept the original app and its contents, linked the staged path and wrote a requested-install receipt. A changed selection, existing staging directory, wrong bundle ID, different build and repeated adoption were rejected. The scan skipped a symbolic link and an App Store receipt. Separate codesign checks accepted matching and rejected mismatched identities.
+
+The core suite passed 272 tests and the hosted suite passed 73. Tests cover argument validation, missing receipts, a refreshed package list, inclusion in update results and repeat protection. No personal app was adopted or upgraded during these checks.
+
+Debug and Release builds passed. The installed Release showed Adopt Apps beside the package count. The sheet displayed local icons, paths and versions. Searching by cask name opened a review with the official cask link, app location and both versions. Escape returned to the filtered list, Scan Again preserved the search and Close returned to Packages. The live check stopped before confirmation. No multi-cask selection was available in the final scan.

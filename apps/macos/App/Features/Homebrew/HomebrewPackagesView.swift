@@ -15,6 +15,7 @@ struct HomebrewPackagesView: View {
     @State private var removing: BrewPackageID?
     @State private var decisionOnly: BrewPackageID?
     @State private var inspecting: BrewPackageID?
+    @State private var adopting = false
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
     @ScaledMetric(relativeTo: .body) private var filterWidth: CGFloat = 112
@@ -42,6 +43,10 @@ struct HomebrewPackagesView: View {
                     Text(count == 1 ? "1 package" : "\(count.formatted()) packages")
                         .font(.callout).foregroundStyle(.secondary).monospacedDigit()
                 }
+                Button("Adopt Apps…", systemImage: "plus.app") { adopting = true }
+                    .modifier(DialogActionStyle())
+                    .disabled(!model.canChangePackages)
+                    .help("Find apps on this Mac that Homebrew can manage")
             }
             HStack(spacing: 8) {
                 WorkbenchSearchField(query: $query, prompt: "Search packages or commands")
@@ -124,6 +129,9 @@ struct HomebrewPackagesView: View {
                 decisionOnly = fresh.package
                 inspecting = fresh.package
             }
+        }
+        .sheet(isPresented: $adopting) {
+            BrewAdoptionView(model: model)
         }
         .sheet(item: $inspecting, onDismiss: { decisionOnly = nil }) { package in
             BrewPackageDetailsView(model: model, package: package, offersInstall: true) { inspecting = nil }

@@ -6,14 +6,21 @@ struct DialogHeading: View {
     let title: String
     let subtitle: String
     let symbol: String
+    var appIcon: NSImage?
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: symbol)
-                .font(.system(size: 21, weight: .medium))
-                .foregroundStyle(.white)
-                .frame(width: 44, height: 44)
-                .background(.blue.gradient, in: .rect(cornerRadius: 12))
-                .accessibilityHidden(true)
+            Group {
+                if let appIcon {
+                    Image(nsImage: appIcon).resizable().scaledToFit().frame(width: 44, height: 44)
+                } else {
+                    Image(systemName: symbol)
+                        .font(.system(size: 21, weight: .medium))
+                        .foregroundStyle(.white)
+                        .frame(width: 44, height: 44)
+                        .background(.blue.gradient, in: .rect(cornerRadius: 12))
+                }
+            }
+            .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(.system(size: 19, weight: .semibold))
                 Text(subtitle).font(.callout).foregroundStyle(.secondary)
