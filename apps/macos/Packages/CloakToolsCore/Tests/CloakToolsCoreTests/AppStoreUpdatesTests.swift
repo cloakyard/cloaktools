@@ -23,6 +23,12 @@ private func local(_ id: Int64?, _ version: String = "1.9", name: String? = nil)
     #expect(report.total == 4 && report.unverified == 1 && report.incompatible == 0)
     #expect(report.available.map(\.name) == ["Example"])
     let update = try #require(report.available.first)
+    #expect(report.status(for: apps[0].url, version: "1.9") == .available)
+    #expect(report.status(for: apps[1].url, version: "1.10.0") == .current)
+    #expect(report.status(for: apps[0].url, version: "1.10") == .unchecked)
+    #expect(report.status(for: local(123).url, version: "1.9") == .unchecked)
+    #expect(report.update(for: apps[0].url, version: "1.10") == nil)
+    #expect(report.update(for: apps[0].url, version: "1.9")?.storeID == 42)
     #expect(update.latest == "1.10" && update.installed == "1.9")
     #expect(update.productURL.absoluteString == "macappstore://apps.apple.com/app/id42")
 }
@@ -41,6 +47,8 @@ private func local(_ id: Int64?, _ version: String = "1.9", name: String? = nil)
         ]}
         """#.utf8)
     }
+    #expect(report.status(for: apps[2].url, version: "1.9") == .incompatible)
+    #expect(report.status(for: apps[1].url, version: "1.9") == .unverified)
     #expect(report.available.isEmpty && report.incompatible == 1 && report.unverified == 6)
 }
 

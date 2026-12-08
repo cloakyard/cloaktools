@@ -28,11 +28,6 @@ final class AppStoreUpdateModel {
         catch { failed = true }
     }
 
-    func update(for app: BrewLocalApp) -> AppStoreUpdates.Update? {
-        guard app.source == .appStore else { return nil }
-        return report?.available.first { $0.id.path == app.url.path && $0.installed == app.version }
-    }
-
     func open(_ update: AppStoreUpdates.Update? = nil) {
         let updates = URL(string: "macappstore://showUpdatesPage")!
         if let update, NSWorkspace.shared.open(update.productURL) {
@@ -72,25 +67,32 @@ struct AppStoreUpdatesSection: View {
 
     private func rows(_ report: AppStoreUpdates) -> some View {
         ForEach(report.available) { update in
-            HStack(spacing: 10) {
-                Image(nsImage: NSWorkspace.shared.icon(forFile: update.id.path))
-                    .resizable().frame(width: 34, height: 34).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(update.name).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
-                    Text("\(update.installed) → \(update.latest)")
-                        .font(.caption).foregroundStyle(.secondary).monospacedDigit()
-                }
-                Spacer()
-                InlineActionButton("View \(update.name) in the App Store", systemImage: "arrow.up.right.square") {
-                    store.open(update)
-                }
-            }
+            AppStoreUpdateRow(update: update, store: store)
         }
+    }
+}
+
+struct AppStoreUpdateRow: View {
+    let update: AppStoreUpdates.Update
+    let store: AppStoreUpdateModel
+    var source: String?
+
+    var body: some View {
+        let action = "View \(update.name) in the App Store"
+        Button { store.open(update) } label: {
+            InstalledAppLabel(url: update.id, version: update.installed, source: source,
+                              latest: update.latest, symbol: "arrow.up.right.square")
+        }
+        .buttonStyle(.plain)
+        .help("\(action)\n\((update.id.path as NSString).abbreviatingWithTildeInPath)")
+        .accessibilityLabel(Text(action))
+        .accessibilityValue("Installed \(update.installed), update available \(update.latest)")
     }
 }
 
 struct AppStoreUpdateStatus: View {
     let store: AppStoreUpdateModel
+    var compact = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -102,7 +104,9 @@ struct AppStoreUpdateStatus: View {
                     Text(store.report == nil ? "Check your connection and retry." : "Showing the last check. Retry to refresh.")
                         .font(.callout).foregroundStyle(.secondary)
                 } else if let report = store.report {
-                    Label(summary(report), systemImage: symbol(report)).font(.headline)
+                    if !compact {
+                        Label(summary(report), systemImage: symbol(report)).font(.headline)
+                    }
                     Text(detail(report)).font(.callout).foregroundStyle(.secondary)
                 } else {
                     Text("Check installed apps against Apple’s catalog.")
@@ -144,10 +148,11 @@ struct AppStoreUpdateStatus: View {
     }
 
     private func detail(_ report: AppStoreUpdates) -> String {
-        var messages = ["Checked \(report.checked.formatted(date: .omitted, time: .shortened))"]
+        let checked = "Checked \(report.checked.formatted(date: .omitted, time: .shortened))"
+        if compact { return checked }
+        var messages = [checked]
         if report.unverified > 0 { messages.append("\(report.unverified) unverified") }
         if report.incompatible > 0 { messages.append("\(report.incompatible) require newer macOS") }
-        if !report.available.isEmpty { messages.append("Update in the App Store") }
         return messages.joined(separator: " · ")
     }
 }

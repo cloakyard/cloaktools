@@ -41,6 +41,10 @@ public struct AppStoreUpdates: Sendable {
         let results: [Listing]
     }
 
+    public enum Status: CaseIterable, Sendable {
+        case available, current, incompatible, unverified, unchecked
+    }
+
     public let available: [Update]
     public let total: Int
     public let unverifiedApps: Set<URL>
@@ -49,6 +53,21 @@ public struct AppStoreUpdates: Sendable {
     public var incompatible: Int { incompatibleApps.count }
     public let checked: Date
     private let listings: [Int64: Listing]
+    private let checkedVersions: [URL: String]
+    private let updatesByURL: [URL: Update]
+
+    public func status(for url: URL, version: String) -> Status {
+        guard checkedVersions[url] == version else { return .unchecked }
+        if updatesByURL[url] != nil { return .available }
+        if unverifiedApps.contains(url) { return .unverified }
+        if incompatibleApps.contains(url) { return .incompatible }
+        return .current
+    }
+
+    public func update(for url: URL, version: String) -> Update? {
+        guard let update = updatesByURL[url], update.installed == version else { return nil }
+        return update
+    }
 
     public static func check(storefront: String?) async throws -> Self {
         let config = URLSessionConfiguration.ephemeral
@@ -120,6 +139,8 @@ public struct AppStoreUpdates: Sendable {
         self.checked = checked
         total = apps.count
         available = updates
+        checkedVersions = Dictionary(apps.map { ($0.url, $0.version) }, uniquingKeysWith: { _, last in last })
+        updatesByURL = Dictionary(updates.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
         unverifiedApps = unknown
         incompatibleApps = unsupported
     }

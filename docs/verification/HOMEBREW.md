@@ -136,3 +136,9 @@ On macOS 27 the installed Release detected 11 apps with receipts. Two newer Mac 
 Core tests cover region conversion, deduplication, batching, version comparison, bundle and platform matching, minimum macOS requirements, missing IDs and malformed responses. Hosted tests cover manual lookup, retry after a connection failure and Workbench search. An actual installation, change of Apple account, spoken VoiceOver and a Mac without Homebrew were not exercised.
 
 The initial status text could push the header above the toolbar. After adjusting wrapping, the sidebar, search control, source filter and status were visible before and after the check at 1000 × 752 pt. Debug and Release builds passed along with 278 core tests, 79 hosted tests and the Air design, portability and README checks.
+
+### App and package list refinement · 8 December 2026
+
+In the 1000 × 752 pt Workbench in light appearance, Maintenance showed three package updates and two App Store updates. The version changes and trailing actions aligned across the two sections. All Apps showed 110 apps, with the source under each name. The App Store filter showed two updates first, six current apps and three unverified apps. A Command-F search narrowed the list to two updates and one current app. Clearing the search restored all three groups and retained the source filter. No package or app update was started.
+
+Core tests check that a different path or changed version cannot inherit an earlier update or current status. The current, available, incompatible and unverified cases use the same report as Maintenance. This pass did not exercise spoken VoiceOver or dark appearance.

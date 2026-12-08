@@ -38,7 +38,7 @@ struct BrewAppsView: View {
                 filterLabel: "App source", filterHelp: "Filter by source or adoption availability"
             )
             if browser.appSource == .appStore {
-                AppStoreUpdateStatus(store: browser.appStore)
+                AppStoreUpdateStatus(store: browser.appStore, compact: true)
             }
             if adopting == nil, let activity = model.activity {
                 OperationFeedback(activity: model.activityLabel ?? activity.label)
@@ -53,10 +53,23 @@ struct BrewAppsView: View {
                 Label(notice, systemImage: "info.circle").font(.callout)
             }
             if let apps, !apps.isEmpty {
-                List(apps) { app in row(app) }
-                    .listStyle(.inset).scrollContentBackground(.hidden)
-                    .accessibilityLabel("Installed apps and Homebrew status")
-                    .id(browser.appQuery).id(browser.appSource)
+                List {
+                    if browser.appSource == .appStore, let report = browser.appStore.report {
+                        let groups = Dictionary(grouping: apps) { report.status(for: $0.url, version: $0.version) }
+                        let statuses = AppStoreUpdates.Status.allCases.filter { groups[$0] != nil }
+                        ForEach(statuses, id: \.self) { status in
+                            let members = groups[status, default: []]
+                            BrewListHeading(title: "\(status.title) · \(members.count.formatted())",
+                                            topSpacing: status == statuses.first ? 0 : 12)
+                            ForEach(members) { row($0) }
+                        }
+                    } else {
+                        ForEach(apps) { row($0) }
+                    }
+                }
+                .listStyle(.inset).scrollContentBackground(.hidden)
+                .accessibilityLabel("Installed apps")
+                .id(browser.appQuery).id(browser.appSource)
             } else if apps != nil && model.activity == nil && model.appFailure?.action != .apps {
                 let filtered = searching || browser.appSource != nil
                 ContentUnavailableView {
@@ -96,64 +109,32 @@ struct BrewAppsView: View {
     }
 
     private func row(_ app: BrewLocalApp) -> some View {
-        let managed = app.owner != nil
-        let update = browser.appStore.update(for: app)
-        let actionable = managed || !app.choices.isEmpty || update != nil
-        let action = update != nil ? "View \(app.name) in the App Store" :
-            managed ? "Show Homebrew details for \(app.name)" : "Review adoption of \(app.name)…"
+        let source = browser.appSource == nil ? app.source.title : nil
         let path = (app.url.path as NSString).abbreviatingWithTildeInPath
         return Group {
-            if actionable {
+            if app.source == .appStore, let update = browser.appStore.report?.update(for: app.url, version: app.version) {
+                AppStoreUpdateRow(update: update, store: browser.appStore, source: source)
+            } else if app.owner != nil || !app.choices.isEmpty {
+                let action = app.owner != nil ? "Show Homebrew details for \(app.name)" : "Review adoption of \(app.name)…"
                 Button {
-                    if let update { browser.appStore.open(update) }
-                    else if let owner = app.owner { details = owner }
+                    if let owner = app.owner { details = owner }
                     else { adopting = app }
                 } label: {
-                    rowContent(app, symbol: update != nil ? "arrow.up.right.square" : managed ? "info.circle" : "plus.circle", update: update)
+                    InstalledAppLabel(url: app.url, version: app.version, source: source,
+                                      symbol: app.owner != nil ? "info.circle" : "plus.circle")
                 }
                 .buttonStyle(.plain)
                 .help("\(action)\n\(path)")
                 .accessibilityLabel(Text(action))
-                .accessibilityValue(Text([app.version, app.source.title, update.map { "Update available, \($0.latest)" } ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")))
+                .accessibilityValue(Text([app.version, app.source.title].filter { !$0.isEmpty }.joined(separator: ", ")))
                 .disabled(!app.choices.isEmpty && (!model.canChangePackages || model.appFailure?.action == .apps))
             } else {
-                rowContent(app, symbol: nil).help(path)
-                    .accessibilityElement(children: .combine)
+                InstalledAppLabel(url: app.url, version: app.version, source: source)
+                    .help(path).accessibilityElement(children: .combine)
             }
         }
+        .padding(.vertical, 3)
         .listRowSeparator(.hidden)
-    }
-
-    private func rowContent(_ app: BrewLocalApp, symbol: String?, update: AppStoreUpdates.Update? = nil) -> some View {
-        HStack(spacing: 10) {
-            Image(nsImage: NSWorkspace.shared.icon(forFile: app.url.path))
-                .resizable().frame(width: 34, height: 34).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(app.name).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
-                Text(update.map { "\($0.installed) → \($0.latest)" } ??
-                     (app.version.isEmpty ? app.url.deletingLastPathComponent().lastPathComponent : app.version))
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            }
-            Spacer(minLength: 4)
-            Text(status(for: app, update: update)).font(.callout)
-                .foregroundStyle(update == nil ? Color.secondary : Color.accentColor).fixedSize()
-            if let symbol {
-                InlineActionIcon(systemImage: symbol).foregroundStyle(.tint).accessibilityHidden(true)
-            } else {
-                Color.clear.frame(width: 28, height: 28).accessibilityHidden(true)
-            }
-        }
-        .padding(.vertical, 4)
-        .contentShape(.rect)
-    }
-
-    private func status(for app: BrewLocalApp, update: AppStoreUpdates.Update?) -> String {
-        if update != nil { return browser.appSource == .appStore ? "Update available" : "App Store update" }
-        if browser.appSource == .appStore, let report = browser.appStore.report {
-            if report.unverifiedApps.contains(app.url) { return "Unverified" }
-            if report.incompatibleApps.contains(app.url) { return "Requires newer macOS" }
-        }
-        return app.source.title
     }
 
     private func refresh() {
@@ -164,5 +145,44 @@ struct BrewAppsView: View {
         guard needsScan, model.activity == nil else { return }
         needsScan = false
         refresh()
+    }
+}
+
+private extension AppStoreUpdates.Status {
+    var title: String {
+        switch self {
+        case .available: "Updates available"
+        case .current: "Up to date"
+        case .incompatible: "Requires newer macOS"
+        case .unverified: "Unverified"
+        case .unchecked: "Not checked"
+        }
+    }
+}
+
+struct InstalledAppLabel: View {
+    let url: URL
+    let version: String
+    let source: String?
+    var latest: String?
+    var symbol: String?
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
+                .resizable().frame(width: 34, height: 34).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(url.deletingPathExtension().lastPathComponent)
+                    .fontWeight(.medium).lineLimit(1).truncationMode(.middle)
+                BrewVersionLabel(source: source,
+                                 installed: version.isEmpty ? url.deletingLastPathComponent().lastPathComponent : version,
+                                 latest: latest)
+            }
+            Spacer(minLength: 4)
+            if let symbol {
+                InlineActionIcon(systemImage: symbol).foregroundStyle(.tint).accessibilityHidden(true)
+            }
+        }
+        .contentShape(.rect)
     }
 }

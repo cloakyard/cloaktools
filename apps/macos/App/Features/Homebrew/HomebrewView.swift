@@ -280,7 +280,16 @@ struct HomebrewView: View {
 
     private func packages(_ packages: [BrewPackage], kind: BrewPackageKind) -> some View {
         ForEach(packages, id: \.name) { package in
-            LabeledContent {
+            HStack(spacing: 10) {
+                BrewPackageIcon(kind: kind)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(package.name).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
+                    BrewVersionLabel(source: kind == .formula ? "Formula" : "Cask",
+                                     installed: package.installedVersions.joined(separator: ", "),
+                                     latest: package.currentVersion)
+                }
+                .accessibilityElement(children: .combine)
+                Spacer(minLength: 4)
                 if package.pinned == true {
                     Label("Pinned", systemImage: "pin").font(.callout).foregroundStyle(.secondary)
                 } else if model.guided.contains(where: { $0.batch && $0.package.name == package.name && $0.package.kind == kind }) {
@@ -289,9 +298,6 @@ struct HomebrewView: View {
                     BrewPackageActionButton(.update, package: id) { perform(.upgradePackage(id)) }
                         .disabled(model.activity != nil)
                 }
-            } label: {
-                Text(package.name)
-                Text("\(kind == .formula ? "Formula" : "Cask") · \(package.installedVersions.joined(separator: ", ")) → \(package.currentVersion)")
             }
         }
     }

@@ -181,12 +181,7 @@ struct HomebrewPackagesView: View {
 
     @ViewBuilder private func installedGroup(_ title: LocalizedStringKey, packages: [BrewPackageID], topSpacing: CGFloat = 0) -> some View {
         if !packages.isEmpty {
-            Text(title)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .padding(.top, topSpacing)
-                .accessibilityAddTraits(.isHeader)
-                .listRowSeparator(.hidden)
+            BrewListHeading(title: title, topSpacing: topSpacing)
             ForEach(packages.sorted(by: displayOrder)) { row($0, installed: true) }
         }
     }
@@ -201,15 +196,10 @@ struct HomebrewPackagesView: View {
         let typeLabel = package.kind == .cask ? "Cask" : "Formula"
         let detail = [command.map { "Provides " + $0 } ?? "", searching && kind == nil ? typeLabel : "", tap, searching && installed ? "Installed" : ""]
             .filter { !$0.isEmpty }.joined(separator: " · ")
-        let tint = package.kind == .cask ? Color.accentColor : Color.secondary
         return HStack(spacing: 10) {
             Button { inspecting = package } label: {
                 HStack(spacing: 10) {
-                    Image(systemName: package.kind == .cask ? "macwindow" : "shippingbox")
-                        .font(.body.weight(.medium)).foregroundStyle(tint)
-                        .frame(width: 34, height: 34)
-                        .background(tint.opacity(0.1), in: .rect(cornerRadius: 7))
-                        .accessibilityHidden(true)
+                    BrewPackageIcon(kind: package.kind)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(package.displayName).fontWeight(.medium)
                             .lineLimit(1).truncationMode(.middle)
@@ -288,4 +278,17 @@ struct HomebrewFailureView: View {
 
 extension FocusedValues {
     @Entry var packageBrowser: HomebrewBrowserState?
+}
+
+struct BrewPackageIcon: View {
+    let kind: BrewPackageKind
+
+    var body: some View {
+        let tint = kind == .cask ? Color.accentColor : Color.secondary
+        Image(systemName: kind == .cask ? "macwindow" : "shippingbox")
+            .font(.body.weight(.medium)).foregroundStyle(tint)
+            .frame(width: 34, height: 34)
+            .background(tint.opacity(0.1), in: .rect(cornerRadius: 7))
+            .accessibilityHidden(true)
+    }
 }

@@ -93,3 +93,38 @@ private struct BrewFilterPopUp: NSViewRepresentable {
         }
     }
 }
+
+struct BrewListHeading: View {
+    let title: LocalizedStringKey
+    let topSpacing: CGFloat
+
+    var body: some View {
+        Text(title)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .padding(.top, topSpacing)
+            .accessibilityAddTraits(.isHeader)
+            .listRowSeparator(.hidden)
+    }
+}
+
+struct BrewVersionLabel: View {
+    let source: String?
+    let installed: String
+    let latest: String?
+
+    var body: some View {
+        HStack(spacing: 5) {
+            if let source {
+                Text(source)
+                Text("·").accessibilityHidden(true)
+            }
+            Text(installed).truncationMode(.middle)
+            if let latest {
+                Image(systemName: "arrow.right").imageScale(.small).accessibilityHidden(true)
+                Text(latest).fontWeight(.medium).foregroundStyle(.tint)
+            }
+        }
+        .font(.caption).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
+    }
+}
