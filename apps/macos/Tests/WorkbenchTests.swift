@@ -4,7 +4,10 @@ import CloakToolsCore
 @testable import CloakTools
 
 @Test func workbenchCatalogFindsOutcomesAndHonorsToolSelection() {
-    #expect(WorkbenchTool.matching("app store updates", developerEnabled: false) == [.homebrew])
+    for query in ["App Management", "Homebrew", "brew", "app store updates", "manage homebrew"] {
+        #expect(WorkbenchTool.matching(query, developerEnabled: false) == [.homebrew])
+    }
+    #expect(WorkbenchCategory.homebrew.rawValue == "App Management")
     #expect(WorkbenchTool.matching("shrink photo", developerEnabled: false) == [.fit])
     #expect(WorkbenchTool.matching("MERGE pdf", developerEnabled: false) == [.pdf])
     #expect(!WorkbenchTool.matching("json", developerEnabled: false).contains(.json))

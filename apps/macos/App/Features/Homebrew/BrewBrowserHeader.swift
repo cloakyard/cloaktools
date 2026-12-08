@@ -12,22 +12,41 @@ struct BrewBrowserHeader<Filter: Equatable>: View {
     let options: [(value: Filter?, title: String)]
     let filterLabel: String
     let filterHelp: String
+    var appStore: AppStoreUpdateModel? = nil
 
     @FocusState private var searchFocused: Bool
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
-    @ScaledMetric(relativeTo: .body) private var filterWidth: CGFloat = 130
+    @ScaledMetric(relativeTo: .body) private var filterWidth: CGFloat = 152
 
     var body: some View {
         let solid = reduceTransparency || contrast == .increased
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
+            HStack(spacing: 12) {
                 Text(title).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
-                Spacer()
+                Spacer(minLength: 0)
                 if let count {
-                    Text(count).font(.callout).foregroundStyle(.secondary).monospacedDigit()
+                    ViewThatFits(in: .horizontal) {
+                        if let checked = appStore?.report?.checked {
+                            Text("\(count) · Checked \(checked.formatted(date: .omitted, time: .shortened))")
+                        }
+                        Text(count)
+                    }
+                    .font(.callout).foregroundStyle(.secondary).monospacedDigit()
+                }
+                if let appStore {
+                    Group {
+                        if appStore.hasRequestedCheck {
+                            OpenAppStoreButton(store: appStore)
+                        } else {
+                            CheckAppStoreButton(store: appStore)
+                        }
+                    }
+                    .buttonSizing(.flexible)
+                    .frame(width: filterWidth)
                 }
             }
+            .frame(minHeight: 28)
             HStack(spacing: 8) {
                 WorkbenchSearchField(query: $query, prompt: prompt)
                     .fixedSize(horizontal: false, vertical: true)

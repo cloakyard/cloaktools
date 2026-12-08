@@ -35,11 +35,9 @@ struct BrewAppsView: View {
                 searchHelp: "Search by app name or Homebrew cask",
                 selection: $browser.appSource, options: [(nil, "All Apps")] +
                     BrewLocalApp.Source.allCases.map { ($0, $0.title) },
-                filterLabel: "App source", filterHelp: "Filter by source or adoption availability"
+                filterLabel: "App source", filterHelp: "Filter by source or adoption availability",
+                appStore: browser.appSource == .appStore ? browser.appStore : nil
             )
-            if browser.appSource == .appStore {
-                AppStoreUpdateStatus(store: browser.appStore, compact: true)
-            }
             if adopting == nil, let activity = model.activity {
                 OperationFeedback(activity: model.activityLabel ?? activity.label)
             } else if let failure = model.appFailure, failure.action == .apps {
@@ -48,9 +46,18 @@ struct BrewAppsView: View {
                     Text("Showing the last app list. Retry to verify what’s installed.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
-                Button("Retry", action: refresh).disabled(model.activity != nil)
+                Button("Retry", action: scanApps).disabled(model.activity != nil)
             } else if let notice = model.appNotice {
                 Label(notice, systemImage: "info.circle").font(.callout)
+            }
+            if browser.appSource == .appStore {
+                if browser.appStore.checking {
+                    OperationFeedback(activity: "Checking the App Store…")
+                } else if browser.appStore.failed {
+                    InlineError(message: browser.appStore.report == nil
+                        ? "Couldn’t check the App Store. Use Refresh in the toolbar to retry."
+                        : "Couldn’t check the App Store. Showing the last results. Use Refresh to retry.")
+                }
             }
             if let apps, !apps.isEmpty {
                 List {
@@ -79,8 +86,6 @@ struct BrewAppsView: View {
                 } actions: {
                     if filtered {
                         Button("Show All Apps") { browser.appQuery = ""; browser.appSource = nil }
-                    } else {
-                        Button("Refresh Apps", action: refresh)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -93,9 +98,14 @@ struct BrewAppsView: View {
         .onChange(of: model.activity) { scanIfIdle() }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("Refresh Apps", systemImage: "arrow.clockwise", action: refresh)
-                    .help("Rescan installed apps and Homebrew casks")
-                    .disabled(model.activity != nil)
+                Button(browser.refreshesAppStore ? "Refresh Apps and Check App Store" : "Refresh Apps",
+                       systemImage: "arrow.clockwise") {
+                    Task { await browser.refreshApps(using: model) }
+                }
+                .help(browser.refreshesAppStore
+                    ? "Rescan installed apps and check Apple’s catalog for updates"
+                    : "Rescan installed apps and Homebrew casks")
+                .disabled(model.activity != nil || browser.appStore.checking)
             }
             .visibilityPriority(.low)
         }
@@ -137,14 +147,14 @@ struct BrewAppsView: View {
         .listRowSeparator(.hidden)
     }
 
-    private func refresh() {
+    private func scanApps() {
         Task { await model.perform(.apps) }
     }
 
     private func scanIfIdle() {
         guard needsScan, model.activity == nil else { return }
         needsScan = false
-        refresh()
+        scanApps()
     }
 }
 

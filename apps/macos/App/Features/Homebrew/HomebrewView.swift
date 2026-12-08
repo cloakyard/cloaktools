@@ -4,13 +4,29 @@ import SwiftUI
 @MainActor @Observable
 final class HomebrewBrowserState {
     enum Page { case maintenance, apps, packages }
-    let appStore = AppStoreUpdateModel()
+    let appStore: AppStoreUpdateModel
     var page = Page.maintenance
     var appQuery = ""
     var appSource: BrewLocalApp.Source?
     var query = ""
     var searchRequest = 0
     var kind: BrewPackageKind?
+
+    init(appStore: AppStoreUpdateModel = AppStoreUpdateModel()) {
+        self.appStore = appStore
+    }
+
+    // The first lookup is explicit. Automatic scans and other filters stay local.
+    var refreshesAppStore: Bool {
+        appSource == .appStore && appStore.hasRequestedCheck
+    }
+
+    func refreshApps(using model: HomebrewModel) async {
+        guard model.activity == nil, !appStore.checking else { return }
+        let checkStore = refreshesAppStore
+        await model.perform(.apps)
+        if checkStore { await appStore.check() }
+    }
 }
 
 struct HomebrewView: View {
@@ -54,7 +70,7 @@ struct HomebrewView: View {
         .toolbar {
             if model.executable != nil {
                 ToolbarItem(placement: .principal) {
-                    Picker("Homebrew section", selection: $browser.page) {
+                    Picker("App Management section", selection: $browser.page) {
                         Text("Maintenance").tag(HomebrewBrowserState.Page.maintenance)
                         Text("Apps").tag(HomebrewBrowserState.Page.apps)
                         Text("Packages").tag(HomebrewBrowserState.Page.packages)
@@ -90,7 +106,7 @@ struct HomebrewView: View {
         } == true
         return Form {
             if let failure = model.maintenanceFailure { Section { HomebrewFailureView(failure: failure) } }
-            Section("Package updates") {
+            Section("Homebrew updates") {
                 VStack(alignment: .leading, spacing: 8) {
                     if let updates = model.updates {
                         let count = updates.availableCount

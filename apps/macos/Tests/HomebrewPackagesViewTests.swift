@@ -46,7 +46,9 @@ import Testing
         else { initialFrames = frames }
     }
 
-    let state = HomebrewBrowserState()
+    let state = HomebrewBrowserState(appStore: AppStoreUpdateModel {
+        throw URLError(.notConnectedToInternet)
+    })
     let appHost = NSHostingView(rootView: BrewAppsView(model: model, browser: state))
     window.contentView = appHost
     let sources: [BrewLocalApp.Source?] = [nil] + BrewLocalApp.Source.allCases.map(Optional.some)
@@ -61,6 +63,16 @@ import Testing
         #expect(filter.indexOfSelectedItem == index)
         #expect(search.stringValue == state.appQuery)
         #expect([search.convert(search.bounds, to: appHost), filter.convert(filter.bounds, to: appHost)] == initialFrames)
+        if source == .appStore {
+            await state.appStore.check()
+            appHost.rootView = BrewAppsView(model: model, browser: state)
+            window.displayIfNeeded()
+            appHost.layoutSubtreeIfNeeded()
+            let checkedSearch = try #require(control(NSSearchField.self, in: appHost))
+            let checkedFilter = try #require(control(NSPopUpButton.self, in: appHost))
+            #expect([checkedSearch.convert(checkedSearch.bounds, to: appHost),
+                     checkedFilter.convert(checkedFilter.bounds, to: appHost)] == initialFrames)
+        }
     }
 }
 

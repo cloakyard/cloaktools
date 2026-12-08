@@ -6,6 +6,7 @@ import SwiftUI
 @MainActor @Observable
 final class AppStoreUpdateModel {
     private(set) var report: AppStoreUpdates?
+    private(set) var hasRequestedCheck = false
     private(set) var checking = false
     private(set) var failed = false
     private var returningFromStore = false
@@ -20,6 +21,7 @@ final class AppStoreUpdateModel {
 
     func check() async {
         guard !checking else { return }
+        hasRequestedCheck = true
         checking = true
         failed = false
         defer { checking = false }
@@ -90,46 +92,48 @@ struct AppStoreUpdateRow: View {
     }
 }
 
-struct AppStoreUpdateStatus: View {
+struct OpenAppStoreButton: View {
     let store: AppStoreUpdateModel
-    var compact = false
 
     var body: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                if store.checking {
-                    OperationFeedback(activity: "Checking the App Store…")
-                } else if store.failed {
-                    InlineError(message: "Couldn’t check the App Store.")
-                    Text(store.report == nil ? "Check your connection and retry." : "Showing the last check. Retry to refresh.")
-                        .font(.callout).foregroundStyle(.secondary)
-                } else if let report = store.report {
-                    if !compact {
-                        Label(summary(report), systemImage: symbol(report)).font(.headline)
-                    }
-                    Text(detail(report)).font(.callout).foregroundStyle(.secondary)
-                } else {
-                    Text("Check installed apps against Apple’s catalog.")
-                        .font(.callout).foregroundStyle(.secondary)
-                }
-            }
-            .frame(minWidth: 164, maxWidth: .infinity, alignment: .leading)
-            if store.report == nil || store.failed {
-                Button(store.failed ? "Retry" : "Check App Store") { Task { await store.check() } }
-                    .modifier(DialogActionStyle()).disabled(store.checking)
-                    .help("Send App Store IDs to Apple to check available versions")
+        Button("Open App Store", systemImage: "arrow.up.right.square") { store.open() }
+            .modifier(DialogActionStyle())
+            .help("Open the Updates page in the App Store")
+    }
+}
+
+struct CheckAppStoreButton: View {
+    let store: AppStoreUpdateModel
+
+    var body: some View {
+        Button(store.failed ? "Retry" : "Check App Store") { Task { await store.check() } }
+            .modifier(DialogActionStyle())
+            .disabled(store.checking)
+            .help("Send App Store IDs to Apple to check available versions")
+    }
+}
+
+private struct AppStoreUpdateStatus: View {
+    let store: AppStoreUpdateModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if store.checking {
+                OperationFeedback(activity: "Checking the App Store…")
+            } else if store.failed {
+                InlineError(message: "Couldn’t check the App Store.")
+                Text(store.report == nil ? "Check your connection and retry." : "Showing the last check. Retry to refresh.")
+                    .font(.callout).foregroundStyle(.secondary)
+            } else if let report = store.report {
+                Label(summary(report), systemImage: symbol(report)).font(.headline)
+                Text(detail(report)).font(.callout).foregroundStyle(.secondary)
             } else {
-                InlineActionButton("Check the App Store again", systemImage: "arrow.clockwise") {
-                    Task { await store.check() }
-                }
-                .disabled(store.checking)
+                Text("Check installed apps against Apple’s catalog.")
+                    .font(.callout).foregroundStyle(.secondary)
             }
-            if store.report?.available.isEmpty == false && !store.failed {
-                Button("Open Updates", systemImage: "arrow.up.right.square") { store.open() }
-                    .modifier(DialogActionStyle())
-                    .help("Open the App Store to update individually or choose Update All")
-            } else {
-                InlineActionButton("Open Updates in the App Store", systemImage: "arrow.up.right.square") { store.open() }
+            HStack {
+                CheckAppStoreButton(store: store)
+                OpenAppStoreButton(store: store)
             }
         }
     }
@@ -149,7 +153,6 @@ struct AppStoreUpdateStatus: View {
 
     private func detail(_ report: AppStoreUpdates) -> String {
         let checked = "Checked \(report.checked.formatted(date: .omitted, time: .shortened))"
-        if compact { return checked }
         var messages = [checked]
         if report.unverified > 0 { messages.append("\(report.unverified) unverified") }
         if report.incompatible > 0 { messages.append("\(report.incompatible) require newer macOS") }

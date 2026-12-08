@@ -142,3 +142,9 @@ The initial status text could push the header above the toolbar. After adjusting
 In the 1000 × 752 pt Workbench in light appearance, Maintenance showed three package updates and two App Store updates. The version changes and trailing actions aligned across the two sections. All Apps showed 110 apps, with the source under each name. The App Store filter showed two updates first, six current apps and three unverified apps. A Command-F search narrowed the list to two updates and one current app. Clearing the search restored all three groups and retained the source filter. No package or app update was started.
 
 Core tests check that a different path or changed version cannot inherit an earlier update or current status. The current, available, incompatible and unverified cases use the same report as Maintenance. This pass did not exercise spoken VoiceOver or dark appearance.
+
+### App Management navigation and refresh · 9 December 2026
+
+The sidebar, navigation title and Workbench search now use App Management. Hosted tests cover searches for the new name, Homebrew, brew and App Store updates. They also verify the Apps toolbar rescans locally before an explicit check, repeats the lookup only in the App Store filter after the first request, and retries after a simulated connection failure. Search and filter frames matched across Apps and Packages at 520 pt, including the transition from Check App Store to Open App Store after a failed lookup.
+
+At 1000 × 752 pt in light appearance, verified the separate Homebrew and App Store summaries with actions below each one. In Apps, the App Store filter showed a single toolbar refresh. The first explicit check put the app count, check time and Open App Store in the heading row. Refresh preserved the selected filter and update groups. No app or package update was started. Dark appearance and spoken VoiceOver were not exercised.
