@@ -34,6 +34,7 @@ public enum BrewCommand: Equatable, Sendable {
     case replaceInstaller(BrewInstallerPackage, previous: String, stamp: String)
     case vendor(BrewPackageID, version: String, path: String, uninstall: Bool)
     case installForMe(BrewPackageID), previewUninstall(BrewPackageID)
+    case adoptionCandidates, adopt(BrewAdoption)
     case providers(BrewCommandQuery), keepDependency(BrewPackageID), versionInventory
     case available(BrewPackageKind), installed(BrewPackageKind)
     case install(BrewPackageID), uninstall(BrewPackageID)
@@ -43,11 +44,17 @@ public enum BrewCommand: Equatable, Sendable {
     case taps, exportTaps, requestedFormulae, addTap(BrewTap)
 
     private var runner: [String] {
-        ["ruby", "--", Bundle.module.url(forResource: "CloakToolsCask", withExtension: "rb")?.path ?? ""]
+        let resource = switch self {
+        case .adoptionCandidates, .adopt: "BrewAdoption"
+        default: "CloakToolsCask"
+        }
+        return ["ruby", "--", Bundle.module.url(forResource: resource, withExtension: "rb")?.path ?? ""]
     }
 
     var arguments: [String] {
         switch self {
+        case .adoptionCandidates: return runner + ["list"]
+        case .adopt(let match): return runner + ["adopt", match.package.name, match.scope, match.id]
         case .installedPlan(let p): return runner + ["plan", p.name]
         case .reviewReceipts(let p, let version): return runner + ["review", p.name, version]
         case .removeReceipts(let p, let version, let stamp): return runner + ["remove", p.name, version, stamp]
@@ -91,7 +98,8 @@ public enum BrewCommand: Equatable, Sendable {
 
     var usesCaskRunner: Bool {
         switch self {
-        case .installedPlan, .reviewReceipts, .removeReceipts, .replaceInstaller, .vendor, .authorizedInstaller: true
+        case .installedPlan, .reviewReceipts, .removeReceipts, .replaceInstaller, .vendor, .authorizedInstaller,
+             .adoptionCandidates, .adopt: true
         default: false
         }
     }
@@ -105,7 +113,7 @@ public enum BrewCommand: Equatable, Sendable {
 
     var isInstall: Bool {
         switch self {
-        case .install, .installForMe: true
+        case .install, .installForMe, .adopt: true
         default: false
         }
     }
@@ -113,7 +121,7 @@ public enum BrewCommand: Equatable, Sendable {
     var outputLimit: Int {
         switch self {
         case .versionInventory: 32 * 1024 * 1024
-        case .advisories, .storageSizes, .outdated, .available, .installed, .info, .dependents, .previewDependencies, .services,
+        case .adoptionCandidates, .advisories, .storageSizes, .outdated, .available, .installed, .info, .dependents, .previewDependencies, .services,
              .taps, .exportTaps, .requestedFormulae: 4_194_304
         default: 32_768
         }

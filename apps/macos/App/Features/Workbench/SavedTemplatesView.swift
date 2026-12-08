@@ -18,15 +18,12 @@ struct SavedTemplatesView: View {
             Section("Saved templates") {
                 ForEach(model.visibleCustomTemplates) { template in
                     HStack(spacing: 10) {
-                        Button { model.toggleFavorite(TemplateSource.custom(template).id) } label: {
-                            Image(systemName: model.preferences.favoriteTemplateIDs.contains(TemplateSource.custom(template).id) ? "star.fill" : "star")
-                        }.buttonStyle(.borderless).accessibilityLabel("Toggle favorite for \(template.title)")
-                            .accessibilityValue(model.preferences.favoriteTemplateIDs.contains(TemplateSource.custom(template).id) ? "Favorite" : "Not a favorite")
                         VStack(alignment: .leading, spacing: 3) {
                             Text(template.title)
                             Text(".\(template.fileExtension) · \(template.content.count.formatted()) bytes").font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
+                        TemplateFavoriteButton(model: model, source: .custom(template))
                         RowActionsMenu(title: "Actions for template \(template.title)") {
                             Button("Edit Details…") { editingTemplate = template }
                             Button("Remove…", role: .destructive) { removingTemplate = template }
@@ -44,5 +41,20 @@ struct SavedTemplatesView: View {
                 Button("Remove \(template.title)", role: .destructive) { model.removeTemplate(template); removingTemplate = nil }
             }
         } message: { Text("The saved copy will be removed from CloakTools. Its original file and files already created stay unchanged.") }
+    }
+}
+
+struct TemplateFavoriteButton: View {
+    let model: AppModel
+    let source: TemplateSource
+
+    var body: some View {
+        let favorite = model.preferences.favoriteTemplateIDs.contains(source.id)
+        InlineActionButton(favorite ? "Remove \(source.title) from favorites" : "Add \(source.title) to favorites",
+                           systemImage: favorite ? "star.fill" : "star") {
+            model.toggleFavorite(source.id)
+        }
+        .accessibilityValue(favorite ? "Favorite" : "Not a favorite")
+        .accessibilityHint("Favorites appear first the next time you create a file")
     }
 }

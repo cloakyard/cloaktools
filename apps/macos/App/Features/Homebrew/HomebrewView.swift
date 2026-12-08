@@ -122,24 +122,23 @@ struct HomebrewView: View {
                 .padding(.vertical, 4)
                 ForEach(model.guided.filter { !$0.batch }) { step in
                     LabeledContent(step.package.displayName) {
-                        Button("Review…") { reviewingPackage = step.package }
-                            .buttonStyle(.bordered).buttonBorderShape(.capsule)
+                        BrewPackageActionButton(.review, package: step.package) { reviewingPackage = step.package }
                     }
                 }
                 BrewVendorFeedback(model: model)
                 if !remainingOnly && !pending.isEmpty {
                     let count = model.guided.filter(\.batch).count
                     LabeledContent {
-                        Button("Review Remaining…") { reviewingRemaining = true }
-                            .buttonStyle(.bordered).buttonBorderShape(.capsule)
+                        InlineActionButton("Review remaining updates…", systemImage: "doc.text.magnifyingglass") {
+                            reviewingRemaining = true
+                        }
                     } label: {
                         Text(count == 1 ? "1 update needs attention" : "\(count) updates need attention")
                     }
                 }
                 if let receipt = model.updateReceipt {
                     LabeledContent {
-                        Button("View Receipt…") { viewingReceipt = receipt }
-                            .buttonStyle(.bordered).buttonBorderShape(.capsule)
+                        InlineActionButton("View Update All receipt…", systemImage: "doc.text") { viewingReceipt = receipt }
                     } label: {
                         Text("Update All receipt")
                         Text(receipt.summary)
@@ -154,21 +153,19 @@ struct HomebrewView: View {
                 }
             }
             Section("Cleanup") {
-                reportRow(.storage, title: "Storage breakdown", subtitle: "Largest packages and estimated cleanup space.", button: "View…")
+                reportRow(.storage, title: "Storage breakdown", subtitle: "Largest packages and estimated cleanup space.")
                 LabeledContent {
-                    Button("Preview…") { perform(.preview) }
-                        .buttonStyle(.bordered).buttonBorderShape(.capsule)
+                    InlineActionButton("Preview cache cleanup…", systemImage: "eye") { perform(.preview) }
                         .disabled(model.activity != nil)
-                        .accessibilityLabel("Preview cache cleanup")
                 } label: {
                     Text("Cache and old versions")
                     Text("Stale downloads and outdated package files.")
                 }
                 LabeledContent {
-                    Button("Review…") { perform(.previewDependencies) }
-                        .buttonStyle(.bordered).buttonBorderShape(.capsule)
-                        .disabled(model.activity != nil)
-                        .accessibilityLabel("Review unused dependencies")
+                    InlineActionButton("Review unused dependencies…", systemImage: "doc.text.magnifyingglass") {
+                        perform(.previewDependencies)
+                    }
+                    .disabled(model.activity != nil)
                 } label: {
                     Text("Unused dependencies")
                     Text("Formulae Homebrew no longer needs.")
@@ -180,7 +177,7 @@ struct HomebrewView: View {
                 }
             }
             Section("Security") {
-                reportRow(.security, title: "Security advisories", subtitle: "Check installed formula versions with OSV online.", button: "Check…")
+                reportRow(.security, title: "Security advisories", subtitle: "Check installed formula versions with OSV online.")
             }
             HomebrewMaintenanceSections(model: model)
             if let activity = model.activity, activity.area == .packages {
@@ -244,12 +241,13 @@ struct HomebrewView: View {
         }
     }
 
-    private func reportRow(_ kind: BrewReportKind, title: LocalizedStringKey, subtitle: LocalizedStringKey, button: LocalizedStringKey) -> some View {
+    private func reportRow(_ kind: BrewReportKind, title: LocalizedStringKey, subtitle: LocalizedStringKey) -> some View {
         LabeledContent {
-            Button(button) { report = kind }
-                .buttonStyle(.bordered).buttonBorderShape(.capsule)
-                .disabled(model.activity != nil)
-                .accessibilityLabel(kind == .storage ? "View storage breakdown" : "Check security advisories")
+            InlineActionButton(kind == .storage ? "View storage breakdown…" : "Check security advisories online…",
+                               systemImage: kind == .storage ? "chart.pie" : "shield.lefthalf.filled") {
+                report = kind
+            }
+            .disabled(model.activity != nil)
         } label: {
             Text(title)
             Text(subtitle)
@@ -269,10 +267,8 @@ struct HomebrewView: View {
                 } else if model.guided.contains(where: { $0.batch && $0.package.name == package.name && $0.package.kind == kind }) {
                     Text("Needs review").font(.callout).foregroundStyle(.secondary)
                 } else if let id = BrewPackageID(name: package.name, kind: kind) {
-                    Button("Update") { perform(.upgradePackage(id)) }
-                        .buttonStyle(.bordered).buttonBorderShape(.capsule)
+                    BrewPackageActionButton(.update, package: id) { perform(.upgradePackage(id)) }
                         .disabled(model.activity != nil)
-                        .accessibilityLabel("Update \(package.name)")
                 }
             } label: {
                 Text(package.name)

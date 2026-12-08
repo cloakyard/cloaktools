@@ -25,9 +25,9 @@ struct OptimizationPDFComparison: View {
                     pane("Optimized", bytes: result.outputBytes, document: optimized)
                 }
                 HStack {
-                    Button { page -= 1 } label: { Image(systemName: "chevron.left") }.disabled(page == 0).accessibilityLabel("Previous page")
+                    InlineActionButton("Previous page", systemImage: "chevron.backward") { page -= 1 }.disabled(page == 0)
                     Text("Page \(page + 1) of \(original.pageCount)").monospacedDigit()
-                    Button { page += 1 } label: { Image(systemName: "chevron.right") }.disabled(page + 1 >= original.pageCount).accessibilityLabel("Next page")
+                    InlineActionButton("Next page", systemImage: "chevron.forward") { page += 1 }.disabled(page + 1 >= original.pageCount)
                     Spacer()
                     Picker("Zoom", selection: $actualSize) { Text("Fit Page").tag(false); Text("Actual Size").tag(true) }
                         .pickerStyle(.segmented).labelsHidden().fixedSize()

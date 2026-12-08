@@ -62,9 +62,11 @@ struct QRContentForm: View {
                 HStack {
                     Text("Text").font(.callout.weight(.medium))
                     Spacer()
-                    Button(operation.draft.text.isEmpty ? "Try Example" : "Clear") {
-                        operation.draft.text = operation.draft.text.isEmpty ? "https://example.com/" : ""
-                    }.buttonStyle(.link)
+                    let empty = operation.draft.text.isEmpty
+                    InlineActionButton(empty ? "Try example text" : "Clear input",
+                                       systemImage: empty ? "text.badge.plus" : "xmark.circle", secondary: !empty) {
+                        operation.draft.text = empty ? "https://example.com/" : ""
+                    }
                 }
                 editor($operation.draft.text, label: "QR text", height: 130)
             case .link:

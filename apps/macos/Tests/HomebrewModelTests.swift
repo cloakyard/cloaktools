@@ -9,6 +9,41 @@ struct HomebrewModelTests {
     let empty = #"{"formulae":[],"casks":[]}"#
     let pending = #"{"formulae":[{"name":"demo","installed_versions":["1"],"current_version":"2"}],"casks":[]}"#
 
+    @Test func adoptionChecksInventoryAndMakesTheCaskAvailableForUpdates() async throws {
+        let stamp = String(repeating: "b", count: 64)
+        let json = #"[{"filename":"Example.app","scope":"shared","token":"example","installed":"1","version":"1","summary":"Editor","helpers":false,"stamp":"\#(stamp)"}]"#
+        var installed = false
+        var adoptions = 0
+        let model = HomebrewModel(locate: { location }) { command, _ in
+            switch command {
+            case .outdated:
+                return installed ? #"{"formulae":[],"casks":[{"name":"example","installed_versions":["1"],"current_version":"2"}]}"# : empty
+            case .available(.cask): return "example"
+            case .installed(.cask): return installed ? "example" : ""
+            case .adoptionCandidates: return json
+            case .adopt:
+                adoptions += 1
+                installed = adoptions > 1
+                return ""
+            case .install, .uninstall: Issue.record("Adoption must preserve the original app")
+            default: break
+            }
+            return ""
+        }
+        await model.open()
+        await model.perform(.packages)
+        let choices = try await model.adoptionCandidates()
+        let match = try #require(choices.first)
+        await model.perform(.adopt(match))
+        #expect(model.packageFailure != nil && model.packageNotice == nil)
+        await model.perform(.adopt(match))
+        #expect(model.catalog?.installed.contains(match.package) == true && model.packageFailure == nil)
+        #expect(model.updates?.casks.first?.name == "example" && model.packageNotice != nil)
+        #expect(try await model.adoptionCandidates().isEmpty)
+        await model.perform(.adopt(match))
+        #expect(adoptions == 2)
+    }
+
     @Test func detectsInstallAndRefreshesAfterUpgrade() async {
         var installed: URL?
         var calls: [BrewCommand] = []

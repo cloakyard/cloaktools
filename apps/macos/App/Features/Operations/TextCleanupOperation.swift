@@ -171,9 +171,9 @@ struct TextCleanupView: View {
                     .font(.caption).foregroundStyle(.secondary)
                 if !operation.showResult {
                     if operation.input.isEmpty {
-                        Button("Try Example") { operation.input = "  A little   extra space.  \n\n\n\tA second line.\t\n" }.buttonStyle(.link).font(.caption).disabled(operation.busy)
+                        InlineActionButton("Try example text", systemImage: "text.badge.plus") { operation.input = "  A little   extra space.  \n\n\n\tA second line.\t\n" }.disabled(operation.busy)
                     } else {
-                        Button("Clear") { operation.input = "" }.buttonStyle(.link).font(.caption).disabled(operation.busy)
+                        InlineActionButton("Clear input", systemImage: "xmark.circle", secondary: true) { operation.input = "" }.disabled(operation.busy)
                     }
                 }
             }

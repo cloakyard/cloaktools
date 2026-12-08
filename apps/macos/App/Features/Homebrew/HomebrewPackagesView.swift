@@ -15,6 +15,7 @@ struct HomebrewPackagesView: View {
     @State private var removing: BrewPackageID?
     @State private var decisionOnly: BrewPackageID?
     @State private var inspecting: BrewPackageID?
+    @State private var adopting = false
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
     @ScaledMetric(relativeTo: .body) private var filterWidth: CGFloat = 112
@@ -106,7 +107,11 @@ struct HomebrewPackagesView: View {
         }
         .onChange(of: searchRequest) { searchFocused = true }
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button("Adopt Apps…", systemImage: "plus.app") { adopting = true }
+                    .labelStyle(.iconOnly)
+                    .help("Adopt Apps…")
+                    .disabled(!model.canChangePackages)
                 Button("Refresh Catalog", systemImage: "arrow.clockwise") { perform(.refreshCatalog) }
                     .help("Refresh the Homebrew catalog and installed packages")
                     .disabled(model.activity != nil)
@@ -124,6 +129,9 @@ struct HomebrewPackagesView: View {
                 decisionOnly = fresh.package
                 inspecting = fresh.package
             }
+        }
+        .sheet(isPresented: $adopting) {
+            BrewAdoptionView(model: model)
         }
         .sheet(item: $inspecting, onDismiss: { decisionOnly = nil }) { package in
             BrewPackageDetailsView(model: model, package: package, offersInstall: true) { inspecting = nil }
@@ -247,22 +255,17 @@ struct HomebrewPackagesView: View {
             .accessibilityLabel("Details for \(package.name), \(typeLabel)")
             .accessibilityValue(command.map { "Provides " + $0 } ?? "")
             if model.guided.contains(where: { !$0.batch && $0.package == package }) {
-                Button("Review…") { decisionOnly = package; inspecting = package }
-                    .buttonStyle(.bordered).buttonBorderShape(.capsule)
-                    .accessibilityLabel("Review action for \(package.name)")
-            } else if installed {
-                Button { Task { if !(await model.prepareRemoval(package)) { removing = package } } } label: {
-                    Image(systemName: "trash").frame(width: 28, height: 28).contentShape(.rect)
+                BrewPackageActionButton(.review, package: package) {
+                    decisionOnly = package
+                    inspecting = package
                 }
-                .buttonStyle(.borderless)
-                .foregroundStyle(.secondary)
-                .help("Uninstall " + package.name + "…")
-                .accessibilityLabel("Uninstall \(package.name) \(package.kind.rawValue)")
+            } else if installed {
+                BrewPackageActionButton(.uninstall, package: package) {
+                    Task { if !(await model.prepareRemoval(package)) { removing = package } }
+                }
                 .disabled(!model.canChangePackages)
             } else {
-                Button("Install") { perform(.install(package)) }
-                    .buttonStyle(.bordered).buttonBorderShape(.capsule)
-                    .accessibilityLabel("Install \(package.name) \(package.kind.rawValue)")
+                BrewPackageActionButton(.install, package: package) { perform(.install(package)) }
                     .disabled(!model.canChangePackages)
             }
         }

@@ -58,7 +58,7 @@ struct FinderFoldersSection: View {
                 }
                 ForEach(model.folders) { folder in
                     HStack(spacing: 10) {
-                        Image(systemName: "folder").foregroundStyle(.blue).accessibilityHidden(true)
+                        Image(systemName: "folder").foregroundStyle(.tint).frame(width: 22).accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(folder.name).lineLimit(1).help(folder.path)
                             Text(model.unavailable.contains(folder.id) ? "Choose again to renew access" : folder.path).font(.caption).foregroundStyle(.secondary).lineLimit(2).truncationMode(.middle)

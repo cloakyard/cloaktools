@@ -18,14 +18,14 @@ struct ExportRecipeSection: View {
             }
             ForEach(model.exportRecipes) { recipe in
                 HStack(spacing: 10) {
-                    Image(systemName: recipe.options.symbol).foregroundStyle(.blue).frame(width: 22).accessibilityHidden(true)
+                    Image(systemName: recipe.options.symbol).foregroundStyle(.tint).frame(width: 22).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(recipe.title).fontWeight(.medium).lineLimit(1).help(recipe.title)
                         Text(recipe.options.toolName + " · " + recipe.options.summary).font(.caption).foregroundStyle(.secondary)
                             .lineLimit(2).help(recipe.options.detail)
                     }
                     Spacer(minLength: 4)
-                    Button("Use…") { model.useRecipe(recipe) }.accessibilityLabel("Use recipe \(recipe.title)")
+                    InlineActionButton("Use recipe \(recipe.title)…", systemImage: "play.circle") { model.useRecipe(recipe) }
                     RowActionsMenu(title: "Actions for recipe \(recipe.title)") {
                         if case let .optimize(options) = recipe.options, options.steps != nil {
                             Button("Edit Pipeline…") { editPipeline = recipe }

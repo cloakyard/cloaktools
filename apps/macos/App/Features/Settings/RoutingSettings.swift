@@ -188,20 +188,23 @@ struct RuleEditor: View {
                                 .pickerStyle(.segmented).labelsHidden().accessibilityLabel("Match conditions").frame(width: 122)
                         }
                         ForEach($draft.conditions) { $condition in
+                            let number = (draft.conditions.firstIndex { $0.id == condition.id } ?? 0) + 1
                             VStack(alignment: .leading, spacing: 6) {
                                 HStack {
                                     Picker("Condition", selection: $condition.field) {
                                         ForEach(RuleField.available(for: draft.role), id: \.self) { Text($0.title).tag($0) }
-                                    }.labelsHidden().accessibilityLabel("Condition type")
-                                    Button { draft.conditions.removeAll { $0.id == condition.id } } label: { Image(systemName: "minus.circle") }
-                                        .buttonStyle(.borderless).disabled(draft.conditions.count == 1).help("Remove condition").accessibilityLabel("Remove condition")
+                                    }.labelsHidden().accessibilityLabel("Condition \(number) type")
+                                    InlineActionButton("Remove condition \(number) (\(condition.field.title))", systemImage: "minus.circle", secondary: true) {
+                                        draft.conditions.removeAll { $0.id == condition.id }
+                                    }
+                                    .disabled(draft.conditions.count == 1)
                                 }
                                 TextField(condition.field.hint, text: $condition.value).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle)
-                                    .accessibilityLabel(condition.field.title)
+                                    .accessibilityLabel("Condition \(number), \(condition.field.title)")
                             }
                         }
-                        Button("Add Condition", systemImage: "plus") { draft.conditions.append(.init(field: draft.role == .web ? .host : .recipientDomain)) }
-                            .buttonStyle(.borderless).disabled(draft.conditions.count >= 8)
+                        InlineActionButton("Add condition", systemImage: "plus") { draft.conditions.append(.init(field: draft.role == .web ? .host : .recipientDomain)) }
+                            .disabled(draft.conditions.count >= 8)
                     }.modifier(DialogCard())
                     Text(conditionHelp).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     Toggle("Enable this rule", isOn: $draft.enabled).toggleStyle(.switch).controlSize(.small)

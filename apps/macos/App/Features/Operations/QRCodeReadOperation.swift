@@ -123,7 +123,7 @@ struct QRCodeReadView: View {
                 HStack {
                     Label(operation.sourceName, systemImage: "photo").lineLimit(1).truncationMode(.middle)
                     Spacer(minLength: 4)
-                    Button("Choose Another…", action: operation.chooseImage).buttonStyle(.link).disabled(operation.busy)
+                    InlineActionButton("Choose another image…", systemImage: "photo.badge.plus", action: operation.chooseImage).disabled(operation.busy)
                 }.font(.callout)
             }
             QRWorkspaceColumns { paneHeight in

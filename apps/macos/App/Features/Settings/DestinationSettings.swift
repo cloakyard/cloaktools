@@ -16,7 +16,7 @@ struct DestinationSettingsSection: View {
             if let error = routing.destinationError { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
             ForEach(LinkRole.allCases, id: \.self) { role in
                 HStack(spacing: 10) {
-                    Image(systemName: role == .web ? "safari" : "envelope.open").font(.title3).foregroundStyle(.blue).frame(width: 26).accessibilityHidden(true)
+                    Image(systemName: role == .web ? "safari" : "envelope.open").font(.title3).foregroundStyle(.tint).frame(width: 26).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(role == .web ? "Web destinations" : "Email destinations").fontWeight(.medium)
                         Text(summary(role)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -25,8 +25,8 @@ struct DestinationSettingsSection: View {
                         }
                     }
                     Spacer(minLength: 8)
-                    Button("Manage…") { editing = .init(role: role) }
-                        .accessibilityLabel(role == .web ? "Manage web destinations" : "Manage email destinations")
+                    InlineActionButton(role == .web ? "Manage web destinations…" : "Manage email destinations…",
+                                       systemImage: "slider.horizontal.3") { editing = .init(role: role) }
                         .disabled(routing.destinationError != nil)
                 }.padding(.vertical, 4)
             }
@@ -80,13 +80,12 @@ struct DestinationEditor: View {
             HStack {
                 Text("Apps in chooser order").font(.callout).fontWeight(.medium)
                 Spacer()
-                Button("Refresh", systemImage: "arrow.clockwise", action: refreshApps).buttonStyle(.borderless)
+                InlineActionButton("Refresh available apps", systemImage: "arrow.clockwise", action: refreshApps)
             }
             ScrollView {
                 VStack(spacing: 0) {
                     ForEach(rows) { reference in
                         destinationRow(reference)
-                        if reference.id != rows.last?.id { Divider().padding(.leading, 42) }
                     }
                     if rows.isEmpty {
                         ContentUnavailableView("No compatible apps", systemImage: "app.dashed", description: Text("Install a compatible app, then refresh."))
@@ -131,16 +130,14 @@ struct DestinationEditor: View {
             }.accessibilityElement(children: .combine)
             Spacer(minLength: 4)
             if let index {
-                Menu {
+                RowActionsMenu(title: "Pinned app actions for \(reference.name)", systemImage: "pin.fill") {
                     Button("Move Up") { draft.pinned.swapAt(index, index - 1) }.disabled(index == 0)
                     Button("Move Down") { draft.pinned.swapAt(index, index + 1) }.disabled(index == draft.pinned.count - 1)
                     Divider()
                     Button("Unpin") { draft.pinned.remove(at: index) }
-                } label: { Label("Pinned", systemImage: "pin.fill").font(.caption) }
-                    .menuStyle(.button).buttonStyle(.borderless).fixedSize().accessibilityLabel("Pinned app actions for \(reference.name)")
+                }
             } else {
-                Button { draft.pinned.append(reference) } label: { Image(systemName: "pin") }
-                    .buttonStyle(.borderless).help("Pin \(reference.name)").accessibilityLabel("Pin \(reference.name)")
+                InlineActionButton("Pin \(reference.name)", systemImage: "pin") { draft.pinned.append(reference) }
                     .disabled(draft.pinned.count >= 32)
             }
         }.padding(.vertical, 9).padding(.horizontal, 4)

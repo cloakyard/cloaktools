@@ -2,9 +2,9 @@
   "name": "CloakTools",
   "url": "https://tools.cloakyard.com/",
   "dist": "apps/site/dist",
-  "logo": "apps/site/public/cloaktools-mark.svg",
+  "logo": "apps/site/public/composer/cloaktools-light.webp",
   "output": "assets/social/og.png",
-  "artwork": ".tools-scene",
+  "artwork": ".air-composer > picture",
   "headline": [
     "Small tasks.",
     "Less friction."
@@ -13,7 +13,7 @@
     "Create files. Prepare images.",
     "Open links in the right app."
   ],
-  "artAlt": "A folded Rust file, two sizes of a landscape print and a browser with an address slip in a cobalt-edged tray.",
-  "imageAlt": "CloakTools — Small tasks. Less friction. A code file, a resized photo and a browser rule sit in a blue frosted tray.",
-  "imagePath": "/og.png?v=6cd4f57b4b86"
+  "artAlt": "A source file, photograph and web shortcut sit in a cobalt glass tray.",
+  "imageAlt": "CloakTools — Small tasks. Less friction. A source file, photograph and web shortcut sit in a cobalt glass tray.",
+  "imagePath": "/og.png?v=ebbdfd7d5964"
 }

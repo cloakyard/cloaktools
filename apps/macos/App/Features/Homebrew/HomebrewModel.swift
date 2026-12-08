@@ -24,6 +24,7 @@ final class HomebrewModel {
     enum Action: Equatable {
         case load, check, upgrade, preview, clean, packages, refreshCatalog, storage, advisories
         case install(BrewPackageID), uninstall(BrewPackageID)
+        case adopt(BrewAdoption)
         case upgradePackage(BrewPackageID), previewDependencies, removeDependencies, keepDependency(BrewPackageID)
         case service(BrewServiceAction, BrewPackageID)
         case importBrewfile(URL), exportBrewfile(URL), restore
@@ -36,7 +37,7 @@ final class HomebrewModel {
             case .importBrewfile, .exportBrewfile, .restore: .brewfile
             case .service: .services
             case .storage, .advisories: .reports
-            case .packages, .refreshCatalog, .install, .uninstall: .packages
+            case .packages, .refreshCatalog, .install, .uninstall, .adopt: .packages
             }
         }
 
@@ -60,6 +61,7 @@ final class HomebrewModel {
             case .packages: "Reading the package catalog…"
             case .refreshCatalog: "Refreshing the Homebrew catalog…"
             case .install(let package): "Installing \(package.name)…"
+            case .adopt(let match): "Downloading and verifying \(match.name)…"
             case .uninstall(let package): "Uninstalling \(package.name)…"
             }
         }
@@ -81,6 +83,7 @@ final class HomebrewModel {
             case .packages: "Couldn’t read the package catalog."
             case .refreshCatalog: "Couldn’t refresh the Homebrew catalog."
             case .install(let package): "Couldn’t install \(package.name)."
+            case .adopt(let match): "Couldn’t adopt \(match.name)."
             case .uninstall(let package): "Couldn’t uninstall \(package.name)."
             case .preview: "Couldn’t preview cleanup."
             case .clean: "Homebrew couldn’t finish cleanup. Preview again to see what remains."
@@ -215,6 +218,7 @@ final class HomebrewModel {
         if case .install(let package) = action {
             guard canInstall(package) else { return }
         }
+        if case .adopt(let match) = action, !canInstall(match.package) { return }
         if case .uninstall(let package) = action {
             guard canChangePackages, catalog?.installed.contains(package) == true else { return }
         }
@@ -283,6 +287,8 @@ final class HomebrewModel {
                 didUpgrade = false
             case .packages:
                 try await reloadCatalog(at: location)
+            case .adopt(let match):
+                try await adopt(match, at: location)
             case .install(let package), .uninstall(let package):
                 try await change(package, installing: action == .install(package), at: location)
             case .preview:
@@ -473,6 +479,41 @@ final class HomebrewModel {
     func commandProviders(for query: BrewCommandQuery) async throws -> [BrewPackageID] {
         guard let executable, let catalog else { return [] }
         return try await catalog.commandProviders(in: run(.providers(query), executable))
+    }
+
+    func adoptionCandidates() async throws -> [BrewAdoption] {
+        guard let executable, let catalog, !catalogNeedsReload else { return [] }
+        let output = try await run(.adoptionCandidates, executable)
+        return try BrewAdoption.matches(from: output).filter {
+            catalog.contains($0.package) && !$0.package.isInstalled(in: catalog.installed)
+        }
+    }
+
+    private func adopt(_ match: BrewAdoption, at location: URL) async throws {
+        let inventory = try await readInventory(at: location)
+        let alreadyManaged = match.package.isInstalled(in: inventory)
+        catalogNeedsReload = true
+        var failure: Error?
+        if !alreadyManaged {
+            do { _ = try await run(.adopt(match), location) }
+            catch { failure = error }
+        }
+        activity = .packages
+        didUpgrade = false
+        updates = nil
+        try await reloadCatalog(at: location)
+        updates = try? await readUpdates(at: location)
+        activity = .adopt(match)
+        if let failure { throw failure }
+        guard let catalog, match.package.isInstalled(in: catalog.installed) else {
+            throw NSError(domain: "Homebrew", code: 1, userInfo: [
+                NSLocalizedDescriptionKey: "Homebrew didn’t confirm the new cask. Refresh Packages and try again."
+            ])
+        }
+        vendorMessages[match.package] = nil
+        vendorChecks[match.package] = nil
+        packageNotice = alreadyManaged ? "Homebrew already manages \(match.package.name)." :
+            "Homebrew now manages \(match.name). Check for updates in Maintenance."
     }
 
     /// The receipt review replaces the generic uninstall confirmation when available.

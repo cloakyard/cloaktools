@@ -158,11 +158,7 @@ struct OperationView: View {
                                             Text((AppModel.shared.preferences.favoriteTemplateIDs.contains(source.id) ? "★ " : "") + source.title).tag(source.id)
                                         }
                                     }.labelsHidden().frame(maxWidth: .infinity, alignment: .leading)
-                                    Button { AppModel.shared.toggleFavorite(operation.source.id) } label: {
-                                        Image(systemName: AppModel.shared.preferences.favoriteTemplateIDs.contains(operation.source.id) ? "star.fill" : "star")
-                                    }.buttonStyle(.borderless)
-                                        .accessibilityLabel(AppModel.shared.preferences.favoriteTemplateIDs.contains(operation.source.id) ? "Remove from favorites" : "Add to favorites")
-                                        .help("Favorites appear first the next time you create a file")
+                                    TemplateFavoriteButton(model: AppModel.shared, source: operation.source)
                                 }
                             }
                         }.modifier(DialogCard()).disabled(operation.running || operation.output != nil)

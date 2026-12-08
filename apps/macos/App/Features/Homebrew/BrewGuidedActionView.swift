@@ -106,11 +106,14 @@ struct BrewVendorFeedback: View {
 
     var body: some View {
         ForEach(model.vendorMessages.keys.sorted(by: { $0.name < $1.name }).filter { package == nil || $0 == package }, id: \.self) { id in
-            VStack(alignment: .leading, spacing: 4) {
+            HStack {
                 Text("\(id.displayName) · \(model.vendorMessages[id] ?? "")").font(.callout)
                 if model.needsVendorCheck(id) {
-                    Button("Check Status") { Task { await model.recheckVendorOperations() } }
-                        .buttonStyle(.bordered).disabled(model.activity != nil)
+                    Spacer(minLength: 4)
+                    InlineActionButton("Check status of \(id.displayName)", systemImage: "arrow.clockwise") {
+                        Task { await model.recheckVendorOperations() }
+                    }
+                    .disabled(model.activity != nil)
                 }
             }
         }

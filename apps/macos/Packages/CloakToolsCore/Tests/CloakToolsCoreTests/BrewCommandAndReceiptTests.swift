@@ -2,6 +2,21 @@ import Foundation
 import Testing
 @testable import CloakToolsCore
 
+@Test func adoptionOnlyPassesTheReviewedCaskScopeAndStampToHomebrew() throws {
+    let stamp = String(repeating: "a", count: 64)
+    let json = #"[{"filename":"Example.app","scope":"personal","token":"example","installed":"1","version":"1,2","summary":"Editor","helpers":false,"stamp":"\#(stamp)"}]"#
+    let item = try #require(BrewAdoption.matches(from: json).first)
+    #expect(item.app.deletingLastPathComponent().lastPathComponent == "Applications")
+    #expect(item.name == "Example" && item.package.kind == .cask)
+    let command = BrewCommand.adopt(item)
+    #expect(command.isInstall && command.usesCaskRunner && !command.requestsAdministrator)
+    #expect(command.arguments[2].hasSuffix("/BrewAdoption.rb"))
+    #expect(command.arguments.suffix(4) == ["adopt", "example", "personal", stamp])
+    for (from, to) in [("Example.app", "../Other.app"), ("personal", "custom"), ("example", "other/tap/token"), (stamp, "bad")] {
+        #expect(throws: (any Error).self) { try BrewAdoption.matches(from: json.replacingOccurrences(of: from, with: to)) }
+    }
+}
+
 @Test func commandLookupsAcceptOneExecutableAndKeepExactCatalogIdentities() throws {
     for input in ["rg", "zsh: command not found: rg", "bash: rg: command not found", "fish: Unknown command: rg"] {
         let command = try #require(BrewCommandQuery(input))

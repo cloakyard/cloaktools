@@ -6,14 +6,21 @@ struct DialogHeading: View {
     let title: String
     let subtitle: String
     let symbol: String
+    var appIcon: NSImage?
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: symbol)
-                .font(.system(size: 21, weight: .medium))
-                .foregroundStyle(.white)
-                .frame(width: 44, height: 44)
-                .background(.blue.gradient, in: .rect(cornerRadius: 12))
-                .accessibilityHidden(true)
+            Group {
+                if let appIcon {
+                    Image(nsImage: appIcon).resizable().scaledToFit().frame(width: 44, height: 44)
+                } else {
+                    Image(systemName: symbol)
+                        .font(.system(size: 21, weight: .medium))
+                        .foregroundStyle(.white)
+                        .frame(width: 44, height: 44)
+                        .background(.blue.gradient, in: .rect(cornerRadius: 12))
+                }
+            }
+            .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(.system(size: 19, weight: .semibold))
                 Text(subtitle).font(.callout).foregroundStyle(.secondary)
@@ -141,15 +148,52 @@ struct ShowInFinderButton: View {
     }
 }
 
+/// Compact commands in rows and selection toolbars. Keep explicit titles in dialogs.
+struct InlineActionButton: View {
+    let title: String
+    let systemImage: String
+    let secondary: Bool
+    let action: () -> Void
+
+    init(_ title: String, systemImage: String, secondary: Bool = false, action: @escaping () -> Void) {
+        self.title = title
+        self.systemImage = systemImage
+        self.secondary = secondary
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            InlineActionIcon(systemImage: systemImage)
+        }
+        .buttonStyle(.borderless)
+        .foregroundStyle(secondary ? Color.secondary : Color.accentColor)
+        .help(title)
+        .accessibilityLabel(Text(title))
+    }
+}
+
+private struct InlineActionIcon: View {
+    let systemImage: String
+
+    var body: some View {
+        Image(systemName: systemImage)
+            .font(.title3)
+            .frame(width: 28, height: 28)
+            .contentShape(.rect)
+    }
+}
+
 struct RowActionsMenu<Content: View>: View {
     let title: String
+    var systemImage = "ellipsis"
     @ViewBuilder var content: Content
 
     var body: some View {
         Menu {
             content
         } label: {
-            Image(systemName: "ellipsis").frame(width: 22, height: 22)
+            InlineActionIcon(systemImage: systemImage)
         }
         .menuStyle(.button).buttonStyle(.borderless)
         .menuIndicator(.hidden)

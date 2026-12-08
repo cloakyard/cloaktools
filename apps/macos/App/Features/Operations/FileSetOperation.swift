@@ -153,7 +153,7 @@ struct FileSetView: View {
                 }.modifier(DialogCard()).disabled(operation.busy)
                 VStack(alignment: .leading, spacing: 0) {
                     HStack {
-                        Text("CONTENTS").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        Text("Contents").font(.callout.weight(.medium)).accessibilityAddTraits(.isHeader)
                         Spacer()
                         Text("\(operation.fileCount) \(operation.fileCount == 1 ? "file" : "files") · \(operation.folderCount) \(operation.folderCount == 1 ? "folder" : "folders")").font(.caption).foregroundStyle(.secondary)
                     }.padding(.bottom, 10)
@@ -182,11 +182,11 @@ struct FileSetView: View {
                             .onChange(of: highlightedItem) { if let highlightedItem { proxy.scrollTo(highlightedItem, anchor: .center) } }
                     }
                     if !reviewing {
-                        Divider().padding(.vertical, 8)
-                        HStack(spacing: 14) {
-                            Button("Add File…", systemImage: "doc.badge.plus") { editingEntry = .init(path: "Untitled.txt", templateID: "builtin:text") }
-                            Button("Add Folder…", systemImage: "folder.badge.plus") { editingEntry = .init(path: "New folder") }
-                        }.buttonStyle(.borderless).disabled(operation.definition.entries.count >= 32)
+                        Divider().padding(.vertical, 4)
+                        HStack(spacing: 6) {
+                            InlineActionButton("Add file…", systemImage: "doc.badge.plus") { editingEntry = .init(path: "Untitled.txt", templateID: "builtin:text") }
+                            InlineActionButton("Add folder…", systemImage: "folder.badge.plus") { editingEntry = .init(path: "New folder") }
+                        }.disabled(operation.definition.entries.count >= 32)
                     }
                 }.modifier(DialogCard()).disabled(operation.busy)
                 if reviewing, let prepared = operation.prepared {
@@ -234,8 +234,10 @@ struct FileSetView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }.frame(maxWidth: .infinity, alignment: .leading)
             if !reviewing {
-                Button { editingEntry = entry } label: { Image(systemName: "pencil") }.buttonStyle(.borderless).accessibilityLabel("Edit \(entry.path)").help("Edit path or file type")
-                Button { operation.definition.entries.removeAll { $0.id == entry.id } } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless).accessibilityLabel("Remove \(entry.path)").help("Remove from this draft")
+                InlineActionButton("Edit \(entry.path)…", systemImage: "pencil") { editingEntry = entry }
+                InlineActionButton("Remove \(entry.path) from draft", systemImage: "minus.circle", secondary: true) {
+                    operation.definition.entries.removeAll { $0.id == entry.id }
+                }
             }
         }.padding(.vertical, 9).accessibilityElement(children: .contain)
     }

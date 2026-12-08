@@ -153,7 +153,7 @@ struct Base64ImageView: View {
             HStack {
                 Text("Image").font(.caption).fontWeight(.medium)
                 Spacer()
-                if operation.source != nil { Button("Change…", action: operation.chooseImage).buttonStyle(.link).disabled(operation.busy) }
+                if operation.source != nil { InlineActionButton("Choose another image…", systemImage: "photo.badge.plus", action: operation.chooseImage).disabled(operation.busy) }
             }
             if let image = operation.source { imageCard(image, title: operation.sourceName) }
             else {
@@ -179,7 +179,7 @@ struct Base64ImageView: View {
                 Text("Base64 or image data URL").fontWeight(.medium)
                 Spacer()
                 Text("Up to 14 MiB").foregroundStyle(.secondary)
-                Button("Clear") { operation.input = "" }.buttonStyle(.link).disabled(operation.input.isEmpty || operation.busy)
+                InlineActionButton("Clear input", systemImage: "xmark.circle", secondary: true) { operation.input = "" }.disabled(operation.input.isEmpty || operation.busy)
             }.font(.caption)
             textEditor(text: $operation.input, editable: !operation.busy, placeholder: "data:image/png;base64,…", label: "Image Base64 input")
             if let image = operation.decoded {

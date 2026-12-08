@@ -63,7 +63,9 @@ struct DropZoneShortcutSetting: View {
                     Button(model.preferences.dropZoneKey?.label ?? "Record Shortcut…") { recording = true }
                         .accessibilityLabel("Record global Drop Zone shortcut")
                     if model.preferences.dropZoneKey != nil {
-                        Button("Clear") { model.update { $0.dropZoneKey = nil } }.buttonStyle(.borderless)
+                        InlineActionButton("Clear Drop Zone shortcut", systemImage: "xmark.circle", secondary: true) {
+                            model.update { $0.dropZoneKey = nil }
+                        }
                     }
                 }
             }

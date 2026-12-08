@@ -43,3 +43,23 @@ The source inventory covered all 75 first-party Swift files in the Mac app and F
 Live inspection covered all seven Workbench categories and all seven Settings panes with Developer Tools enabled. It also covered Homebrew Maintenance and Packages, storage drill-down, the web destination editor, PDF assembly, Optimize Media, QR creation and reading, Text Cleanup, Markdown Digest, File List, JSON, Base64, Sample Files, Example Copy, saved templates, saved file sets and folder presets. The style comparison used separately verified Aqua and Dark Aqua appearances. The original audit made no production source changes.
 
 First-run, Finder and Services callbacks, menu-bar-only and file-dependent states outside that walkthrough received source review. Spoken VoiceOver, the full accessibility settings matrix and the macOS 27.0 runtime remain unverified in this audit. The native component findings apply to the Mac app and Finder extension.
+
+## Consistency follow-up · 8 December 2026
+
+The source inventory covered 82 Swift files in the app and Finder extension. The review focused on the relationship between each action and its immediate context.
+
+| Area | What changed |
+| --- | --- |
+| Rows and compact toolbars | Shared 28 pt targets, SF Symbols, tooltips and accessibility names replace a mix of text capsules, links and differently sized icons. The ellipsis menu uses the same icon frame. |
+| File List, Markdown Digest and PDFs | The same action strip handles adding, moving and removing selections. File List retains metadata refresh and Digest retains the size summary. PDF assembly disables Add when the source count or page limit is reached. |
+| Files and media | Draft editing, Finder collection, comparison, optimization and page controls name the action or item. The folder comparison menu distinguishes the two sides when both exist. |
+| Workbench and Settings | Finder Setup uses a toolbar gear. Saved items share a play button and secondary menu. Favorites have the same state and naming in New File and Saved Templates. Destination pins use outline and filled symbols. |
+| Editors and Homebrew | Text and image input controls have consistent symbols. Maintenance rows expose storage, cache preview, dependency review and online security checks. Package operations use the same component. |
+
+Primary actions and confirmations retain text, as do default-app changes, system and Finder menus, standalone links and controls whose current value is their label. This keeps destructive choices and system changes explicit. System forms retain native grouping. List toolbars keep their boundary with the selection above.
+
+The installed build was inspected across all seven Workbench categories, General and Links settings, and representative drafts. The Text Cleanup example inserted 47 bytes. Clear restored zero bytes and disabled Preview Changes. Empty JSON input disabled Clear. New File named the template in the favorite action. File-set rows identified the path in each edit and removal command. The destination editor changed a pin to a menu in an unsaved draft. Those drafts were cancelled. Homebrew Maintenance exposed separate names for storage, cleanup, dependencies and security. No online advisory request or package change was made.
+
+Hosted tests cover icon sizing with light and dark appearance overrides, symbol availability, disabled controls and list selection boundaries. File-dependent media output, every saved-item variant, first-run, spoken VoiceOver and the full accessibility settings matrix were outside the live walkthrough.
+
+The first live pass exposed identical removal labels for two Host is conditions. In the final installed Release, the picker, field and removal action each identified condition 1 or 2. Removing the first renumbered the second to 1 and disabled removal of the sole remaining condition. Cancel discarded the draft. Debug and Release builds passed with 272 core and 76 hosted tests.
