@@ -168,26 +168,30 @@ struct RuleEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             DialogHeading(title: "Routing rule", subtitle: "Open matching links in the app you choose.", symbol: "arrow.triangle.branch")
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    VStack(spacing: 12) {
-                        TextField("Rule name", text: $draft.name).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).accessibilityLabel("Rule name")
-                        Picker("Link type", selection: $draft.role) { Text("Web").tag(LinkRole.web); Text("Email").tag(LinkRole.email) }.pickerStyle(.segmented)
-                        Picker("Open in", selection: $draft.destinationBundleID) {
-                            Text("Choose an app").tag("")
-                            ForEach(destinations) { Text($0.name).tag($0.bundleID) }
-                            if !draft.destinationBundleID.isEmpty && !destinations.contains(where: { $0.bundleID == draft.destinationBundleID }) {
-                                Text("\(draft.destinationName) (unavailable)").tag(draft.destinationBundleID)
-                            }
-                        }
-                    }.modifier(DialogCard())
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack {
-                            Text("Conditions").fontWeight(.medium)
-                            Spacer()
-                            Picker("Match", selection: $draft.mode) { Text("All").tag(MatchMode.all); Text("Any").tag(MatchMode.any) }
-                                .pickerStyle(.segmented).labelsHidden().accessibilityLabel("Match conditions").frame(width: 122)
-                        }
+            VStack(spacing: 12) {
+                TextField("Rule name", text: $draft.name).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).accessibilityLabel("Rule name")
+                Picker("Link type", selection: $draft.role) { Text("Web").tag(LinkRole.web); Text("Email").tag(LinkRole.email) }.pickerStyle(.segmented)
+                Picker("Open in", selection: $draft.destinationBundleID) {
+                    Text("Choose an app").tag("")
+                    ForEach(destinations) { Text($0.name).tag($0.bundleID) }
+                    if !draft.destinationBundleID.isEmpty && !destinations.contains(where: { $0.bundleID == draft.destinationBundleID }) {
+                        Text("\(draft.destinationName) (unavailable)").tag(draft.destinationBundleID)
+                    }
+                }
+            }.modifier(DialogCard())
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("Conditions").fontWeight(.medium)
+                    Spacer()
+                    Picker("Match", selection: $draft.mode) { Text("All").tag(MatchMode.all); Text("Any").tag(MatchMode.any) }
+                        .pickerStyle(.segmented).labelsHidden().accessibilityLabel("Match conditions").frame(width: 122)
+                    InlineActionButton("Add condition", systemImage: "plus") {
+                        draft.conditions.append(.init(field: draft.role == .web ? .host : .recipientDomain))
+                    }
+                    .disabled(draft.conditions.count >= 8)
+                }
+                ScrollViewReader { proxy in
+                    DialogDetails(spacing: 12) {
                         ForEach($draft.conditions) { $condition in
                             let number = (draft.conditions.firstIndex { $0.id == condition.id } ?? 0) + 1
                             VStack(alignment: .leading, spacing: 6) {
@@ -202,15 +206,19 @@ struct RuleEditor: View {
                                 }
                                 TextField(condition.field.hint, text: $condition.value).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle)
                                     .accessibilityLabel("Condition \(number), \(condition.field.title)")
-                            }
+                            }.padding(.vertical, 2).id(condition.id)
                         }
-                        InlineActionButton("Add condition", systemImage: "plus") { draft.conditions.append(.init(field: draft.role == .web ? .host : .recipientDomain)) }
-                            .disabled(draft.conditions.count >= 8)
-                    }.modifier(DialogCard())
-                    Text(conditionHelp).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    Toggle("Enable this rule", isOn: $draft.enabled).toggleStyle(.switch).controlSize(.small)
+                        Text(conditionHelp).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .contentMargins(.leading, 4, for: .scrollContent)
+                    .onChange(of: draft.conditions.count) { previous, current in
+                        if current > previous, let added = draft.conditions.last {
+                            proxy.scrollTo(added.id, anchor: .top)
+                        }
+                    }
                 }
-            }.scrollBounceBehavior(.basedOnSize)
+            }.modifier(DialogCard())
+            Toggle("Enable this rule", isOn: $draft.enabled).toggleStyle(.switch).controlSize(.small)
             OperationFeedback(error: error)
             DialogFooter {
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction).modifier(DialogActionStyle())

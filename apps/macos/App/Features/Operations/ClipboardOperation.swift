@@ -90,42 +90,43 @@ struct ClipboardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             DialogHeading(title: "From clipboard", subtitle: "Keep what you copied.", symbol: "doc.on.clipboard")
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    if let document = operation.document {
-                        HStack(spacing: 12) {
-                            Text("Name").foregroundStyle(.secondary)
-                            TextField("Name", text: $operation.name).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).focused($nameFocused)
-                                .accessibilityLabel("File name, without extension")
-                            Text(".\(document.fileExtension)").font(.callout.monospaced()).foregroundStyle(.secondary)
-                        }.disabled(operation.busy || operation.output != nil)
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack {
-                                Label(document.kind == .text ? "Copied text" : "Copied image", systemImage: document.kind == .text ? "text.alignleft" : "photo")
-                                Spacer()
-                                Text(document.kind == .image ? "\(document.width ?? 0) × \(document.height ?? 0)" : "\(document.content.count.formatted()) bytes")
-                                    .foregroundStyle(.secondary)
-                            }.font(.caption)
-                            if let text = document.textPreview {
-                                ScrollView([.horizontal, .vertical]) {
-                                    Text(text.isEmpty ? "Empty text" : text)
-                                        .font(.system(.callout, design: .monospaced)).textSelection(.enabled)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                }.frame(height: 96).accessibilityLabel("Clipboard text preview")
-                            } else if let image = operation.thumbnail {
-                                Image(nsImage: image).resizable().scaledToFit().frame(maxWidth: .infinity).frame(height: 96)
-                                    .accessibilityLabel("Clipboard image preview, \(document.width ?? 0) by \(document.height ?? 0) pixels")
+            VStack(alignment: .leading, spacing: 12) {
+                if operation.output == nil, let document = operation.document {
+                    HStack(spacing: 12) {
+                        Text("Name").foregroundStyle(.secondary)
+                        TextField("Name", text: $operation.name).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).focused($nameFocused)
+                            .accessibilityLabel("File name, without extension")
+                        Text(".\(document.fileExtension)").font(.callout.monospaced()).foregroundStyle(.secondary)
+                    }.disabled(operation.busy || operation.output != nil)
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Label(document.kind == .text ? "Copied text" : "Copied image", systemImage: document.kind == .text ? "text.alignleft" : "photo")
+                            Spacer()
+                            Text(document.kind == .image ? "\(document.width ?? 0) × \(document.height ?? 0)" : "\(document.content.count.formatted()) bytes")
+                                .foregroundStyle(.secondary)
+                        }.font(.caption)
+                        if let text = document.textPreview {
+                            ScrollView([.horizontal, .vertical]) {
+                                Text(text.isEmpty ? "Empty text" : text)
+                                    .font(.system(.callout, design: .monospaced)).textSelection(.enabled)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                             }
-                        }.modifier(DialogCard())
-                        Text(document.previewIsTruncated ? "Showing the first 4,096 characters. The complete copied text will be saved." : "Uses this copy, even if you copy something else.")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                    if let output = operation.output {
-                        Label("Created \(output.lastPathComponent)", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                        ShowInFinderButton(url: output)
-                    }
-                }.frame(maxWidth: .infinity, alignment: .leading)
-            }.scrollBounceBehavior(.basedOnSize)
+                            .scrollBounceBehavior(.basedOnSize, axes: [.horizontal, .vertical])
+                            .frame(minHeight: 36, idealHeight: 96, maxHeight: .infinity)
+                            .accessibilityLabel("Clipboard text preview")
+                        } else if let image = operation.thumbnail {
+                            Image(nsImage: image).resizable().scaledToFit().frame(maxWidth: .infinity).frame(minHeight: 36, idealHeight: 96, maxHeight: 128)
+                                .accessibilityLabel("Clipboard image preview, \(document.width ?? 0) by \(document.height ?? 0) pixels")
+                        }
+                    }.modifier(DialogCard())
+                    Text(document.previewIsTruncated ? "Showing the first 4,096 characters. The complete copied text will be saved." : "Uses this copy, even if you copy something else.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                if let output = operation.output {
+                    Label("Created \(output.lastPathComponent)", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                    ShowInFinderButton(url: output)
+                }
+            }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             DestinationRow(folder: operation.destination, change: operation.output == nil ? { operation.chooseDestination() } : nil).disabled(operation.busy)
             OperationFeedback(activity: operation.busy ? (operation.preparing ? "Preparing preview…" : "Creating file…") : nil,
                               stopping: operation.stopping, cancellation: operation.cancelled ? "Cancelled. No file was created." : nil, error: operation.error)

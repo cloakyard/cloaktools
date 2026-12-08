@@ -27,22 +27,26 @@ struct BrewPackageDetailsView: View {
 
     private var details: some View {
         VStack(alignment: .leading, spacing: 16) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
                     header
+                    if let url = info?.homepage {
+                        Link(destination: url) {
+                            Label("Homepage", systemImage: "arrow.up.right.square")
+                        }
+                        .font(.callout).fixedSize()
+                    }
+                }
+                if let info {
+                    BrewVersionSummary(installedLabel: info.hasManualInstaller ? "Homebrew version" : "Installed version",
+                                       installed: info.installedVersions.isEmpty ? "Not installed" : info.installedVersions.joined(separator: ", "),
+                                       latest: info.version)
+                }
+                DialogDetails {
                     if let info {
                         if let summary = info.summary, !summary.isEmpty {
                             Text(summary).textSelection(.enabled)
                         }
-                        if let url = info.homepage {
-                            Link(destination: url) {
-                                Label("Homepage", systemImage: "arrow.up.right.square")
-                            }
-                            .font(.callout)
-                        }
-                        BrewVersionSummary(installedLabel: info.hasManualInstaller ? "Homebrew version" : "Installed version",
-                                           installed: info.installedVersions.isEmpty ? "Not installed" : info.installedVersions.joined(separator: ", "),
-                                           latest: info.version)
                         if offersInstall && !installed && info.supportsInstallerApproval {
                             Label("macOS may ask you to approve this installer.", systemImage: "lock")
                                 .font(.callout).foregroundStyle(.secondary)
@@ -54,9 +58,8 @@ struct BrewPackageDetailsView: View {
                         ProgressView("Loading package details…").controlSize(.small)
                     }
                     if offersInstall && (requestedInstall || (model.catalogNeedsReload && model.packageFailure != nil)) {
-                        if let activity = model.activity { OperationFeedback(activity: model.activityLabel ?? activity.label) }
                         if let failure = model.packageFailure {
-                            HomebrewFailureView(failure: failure)
+                            HomebrewFailureView(failure: failure, embeddedInDetails: true)
                             if model.catalogNeedsReload {
                                 Button("Retry Package List") { Task { await model.perform(.packages) } }
                                     .disabled(model.activity != nil)
@@ -73,11 +76,13 @@ struct BrewPackageDetailsView: View {
                         }
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .id(retry)
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .frame(height: embeddedInReport ? nil : (package.kind == .formula && installed ? 286 : 212))
+            .frame(height: embeddedInReport ? nil : (package.kind == .formula && installed ? 286 : 212), alignment: .topLeading)
 
+            if offersInstall && requestedInstall, let activity = model.activity {
+                OperationFeedback(activity: model.activityLabel ?? activity.label)
+            }
             if checkingInstaller {
                 OperationFeedback(activity: "Checking the installer…")
             } else if let installerNotice {
@@ -191,6 +196,7 @@ struct BrewVersionSummary: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label).font(.subheadline).foregroundStyle(.secondary)
             Text(value).font(.headline).monospacedDigit().textSelection(.enabled)
+                .lineLimit(2).truncationMode(.middle).help(value)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)

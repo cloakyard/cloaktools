@@ -33,6 +33,22 @@ struct DialogHeading: View {
     }
 }
 
+/// Only variable-length content belongs here. Keep context and actions in the enclosing stack.
+struct DialogDetails<Content: View>: View {
+    var spacing: CGFloat = 10
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: spacing) { content }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.trailing, 6)
+                .padding(.vertical, 2)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+    }
+}
+
 struct DialogCard: ViewModifier {
     @Environment(\.colorSchemeContrast) private var contrast
     func body(content: Content) -> some View {
@@ -253,9 +269,8 @@ struct OperationFeedback: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         if let error {
-            ScrollView {
-                InlineError(message: error)
-            }.frame(maxHeight: 76).fixedSize(horizontal: false, vertical: true)
+            DialogDetails { InlineError(message: error) }
+                .frame(maxHeight: 76).fixedSize(horizontal: false, vertical: true)
         }
     }
 }

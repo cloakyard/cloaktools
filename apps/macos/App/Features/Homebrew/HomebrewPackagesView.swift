@@ -259,6 +259,13 @@ extension BrewPackageID {
 struct HomebrewFailureView: View {
     let failure: HomebrewModel.Failure
 
+    var embeddedInDetails = false
+
+    private var diagnostics: some View {
+        Text(failure.detail).font(.callout.monospaced()).textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     var body: some View {
         if failure.needsAppManagement {
             Label("Check App Management access", systemImage: "lock.shield").font(.headline)
@@ -267,11 +274,11 @@ struct HomebrewFailureView: View {
         }
         if let guidance = failure.guidance { Text(guidance).font(.callout) }
         DisclosureGroup("Homebrew details") {
-            ScrollView {
-                Text(failure.detail).font(.callout.monospaced()).textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            if embeddedInDetails {
+                diagnostics
+            } else {
+                DialogDetails { diagnostics }.frame(maxHeight: 110)
             }
-            .frame(maxHeight: 110)
         }
     }
 }

@@ -126,3 +126,26 @@ private final class FooterKeyWindow: NSWindow {
     operation.content = ""
     #expect(!operation.canCopy)
 }
+
+@MainActor @Test func copyPreviewIsTheOnlyScrollAreaAtMinimumAndDefaultSizes() throws {
+    let urls = (0..<100).map { URL(fileURLWithPath: "/tmp/Example-\($0).txt") }
+    let operation = CopyOperation(selection: try CopySelection(files: urls), preferences: Preferences())
+    for size in [CGSize(width: 420, height: 360), CGSize(width: 448, height: 408)] {
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: .borderless,
+                              backing: .buffered, defer: false)
+        let host = NSHostingView(rootView: CopyOperationView(operation: operation) {})
+        window.contentView = host
+        window.displayIfNeeded()
+        host.layoutSubtreeIfNeeded()
+        func scrollAreas(_ view: NSView) -> [NSScrollView] {
+            view.subviews.compactMap { $0 as? NSScrollView } + view.subviews.flatMap { scrollAreas($0) }
+        }
+        let areas = scrollAreas(host)
+        try #require(areas.count == 1)
+        let preview = areas[0]
+        let frame = preview.convert(preview.bounds, to: host)
+        #expect(frame.height >= 36 && frame.minY > 60 && frame.maxY < size.height - 60)
+        let document = try #require(preview.documentView)
+        #expect(document.bounds.height > frame.height)
+    }
+}

@@ -20,50 +20,48 @@ struct BrewAdoptionView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 14) {
             DialogHeading(title: "Adopt \(match.name)?", subtitle: (match.app.path as NSString).abbreviatingWithTildeInPath,
                           symbol: "plus.app", appIcon: NSWorkspace.shared.icon(forFile: match.app.path))
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack {
-                        if choices.count > 1 {
-                            Picker("Cask", selection: Binding(get: { match.id }, set: { id in
-                                if let selected = choices.first(where: { $0.id == id }) {
-                                    match = selected
-                                    failure = nil
-                                }
-                            })) {
-                                ForEach(choices) { Text($0.package.name).tag($0.id) }
-                            }
-                            .pickerStyle(.menu).fixedSize().disabled(adopting)
-                        } else {
-                            HStack(spacing: 6) {
-                                Text("Cask").foregroundStyle(.secondary)
-                                Text(match.package.name).fontWeight(.medium).textSelection(.enabled)
-                            }
+            HStack {
+                if choices.count > 1 {
+                    Picker("Cask", selection: Binding(get: { match.id }, set: { id in
+                        if let selected = choices.first(where: { $0.id == id }) {
+                            match = selected
+                            failure = nil
                         }
-                        Spacer()
-                        Link(destination: match.caskURL) { Label("View Cask", systemImage: "arrow.up.right.square") }
-                            .font(.callout)
+                    })) {
+                        ForEach(choices) { Text($0.package.name).tag($0.id) }
                     }
-                    if !match.summary.isEmpty { Text(match.summary).foregroundStyle(.secondary) }
-                    BrewVersionSummary(installedLabel: "App version", installed: match.installed,
-                                       latestLabel: "Cask version", latest: match.version)
-                    if let failure {
-                        HomebrewFailureView(failure: failure)
-                    } else {
-                        Text("Homebrew downloads a copy to verify the match. Your app stays in place and future updates appear in Maintenance.")
-                        if match.helpers {
-                            Text("This cask also links command-line tools or supporting files.").font(.callout).foregroundStyle(.secondary)
-                        }
-                        if !adopting {
-                            Text("If macOS asks, allow CloakTools to update apps.").font(.callout).foregroundStyle(.secondary)
-                        }
+                    .pickerStyle(.menu).disabled(adopting)
+                } else {
+                    HStack(spacing: 6) {
+                        Text("Cask").foregroundStyle(.secondary)
+                        Text(match.package.name).fontWeight(.medium).lineLimit(1).truncationMode(.middle).help(match.package.name).textSelection(.enabled)
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                Spacer()
+                Link(destination: match.caskURL) { Label("View Cask", systemImage: "arrow.up.right.square") }
+                    .font(.callout).fixedSize()
             }
-            .scrollBounceBehavior(.basedOnSize)
+            BrewVersionSummary(installedLabel: "App version", installed: match.installed,
+                               latestLabel: "Cask version", latest: match.version)
+            DialogDetails {
+                if let failure {
+                    HomebrewFailureView(failure: failure, embeddedInDetails: true)
+                } else {
+                    if !match.summary.isEmpty { Text(match.summary).fontWeight(.medium) }
+                    Text("Homebrew downloads a copy to verify the match. Your app stays in place and updates appear in Maintenance.")
+                    if match.helpers {
+                        Text("This cask also links command-line tools or supporting files.").font(.callout).foregroundStyle(.secondary)
+                    }
+                    if !adopting {
+                        Text("If macOS asks, allow CloakTools to update apps.").font(.callout).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .id(match.id)
+            .id(failure != nil)
             if adopting { OperationFeedback(activity: model.activityLabel ?? "Verifying adoption…") }
             DialogFooter {
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).modifier(DialogActionStyle())
@@ -90,7 +88,7 @@ struct BrewAdoptionView: View {
             }
             .disabled(adopting)
         }
-        .padding(20).frame(width: 460, height: 350)
+        .padding(20).frame(width: 460, height: 380)
         .interactiveDismissDisabled(adopting)
     }
 

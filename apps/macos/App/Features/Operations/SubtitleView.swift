@@ -19,18 +19,21 @@ struct SubtitleView: View {
                 }.frame(maxWidth: .infinity, alignment: .leading).modifier(DialogCard())
                 Spacer()
             } else {
+                if let player = operation.player {
+                    MediaPlayer(player: player)
+                        .frame(minHeight: 48, maxHeight: operation.media?.hasVideo == true ? 138 : 48)
+                        .clipShape(.rect(cornerRadius: 8)).accessibilityLabel("Original media")
+                }
+                if operation.media != nil && !operation.cues.isEmpty { reviewControls }
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 12) {
-                        if let player = operation.player {
-                            MediaPlayer(player: player)
-                                .frame(height: operation.media?.hasVideo == true ? 138 : 48)
-                                .clipShape(.rect(cornerRadius: 8)).accessibilityLabel("Original media")
-                        }
                         if operation.media != nil {
                             if operation.cues.isEmpty { setup } else { review }
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .scrollBounceBehavior(.basedOnSize)
+                .frame(minHeight: 72)
                 if let activity = operation.task.activity ?? operation.job.map({ "Translating to \(SubtitleLanguage.name($0.target))…" }) {
                     HStack { ProgressView().controlSize(.small); Text(activity) }.font(.callout)
                 }
@@ -92,7 +95,7 @@ struct SubtitleView: View {
         }.frame(maxWidth: .infinity, alignment: .leading).modifier(DialogCard())
     }
 
-    @ViewBuilder private var review: some View {
+    private var reviewControls: some View {
         HStack {
             if operation.selected.contains(where: { operation.translations[$0] != nil }) {
                 Picker("Review", selection: $operation.reviewLanguage) {
@@ -108,6 +111,9 @@ struct SubtitleView: View {
             Button(operation.selected.isEmpty ? "Add Languages…" : "Languages…") { choosingLanguages = true }
                 .disabled(operation.busy || !operation.hasText)
         }
+    }
+
+    @ViewBuilder private var review: some View {
         if operation.reviewLanguage == nil && !operation.translations.isEmpty {
             Text("Editing an original caption clears the translated drafts.").font(.caption).foregroundStyle(.secondary)
         }
@@ -200,9 +206,8 @@ private struct SubtitleLanguageSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Subtitle languages").font(.title2.bold())
+            Text("Subtitle languages").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
             Toggle("Include original · \(SubtitleLanguage.name(operation.spoken))", isOn: $original)
-            Divider()
             TextField("Find a translation language", text: $search).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle)
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
@@ -224,6 +229,7 @@ private struct SubtitleLanguageSheet: View {
                     } else { ProgressView("Finding languages…") }
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
+            .scrollBounceBehavior(.basedOnSize)
             DialogFooter {
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction).modifier(DialogActionStyle())
             } actions: {

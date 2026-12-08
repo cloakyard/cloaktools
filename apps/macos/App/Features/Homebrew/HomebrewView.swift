@@ -261,6 +261,7 @@ struct HomebrewView: View {
                         Text(review.output).font(.caption.monospaced()).textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading).padding(10)
                     }
+                    .scrollBounceBehavior(.basedOnSize)
                     .frame(height: 160)
                     .background(.background.secondary, in: .rect(cornerRadius: 8))
                 }

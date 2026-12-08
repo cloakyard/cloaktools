@@ -147,16 +147,15 @@ struct PDFOperationView: View {
     private var editor: some View {
         VStack(alignment: .leading, spacing: 16) {
             DialogHeading(title: operation.output == nil ? "Combine files into a PDF" : "PDF created", subtitle: operation.output == nil ? "Arrange the files in reading order, then choose a name and destination." : "Your combined document is ready.", symbol: "doc.on.doc")
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    if operation.output == nil {
-                        HStack(spacing: 10) {
-                            Text("Name").foregroundStyle(.secondary)
-                            TextField("Name", text: $operation.name).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).focused($nameFocused).accessibilityLabel("PDF file name, without extension")
-                            Text(".pdf").font(.callout.monospaced()).foregroundStyle(.secondary)
-                        }.disabled(operation.busy)
-                        VStack(spacing: 0) {
-                            ScrollViewReader { proxy in
+            VStack(alignment: .leading, spacing: 12) {
+                if operation.output == nil {
+                    HStack(spacing: 10) {
+                        Text("Name").foregroundStyle(.secondary)
+                        TextField("Name", text: $operation.name).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).focused($nameFocused).accessibilityLabel("PDF file name, without extension")
+                        Text(".pdf").font(.callout.monospaced()).foregroundStyle(.secondary)
+                    }.disabled(operation.busy)
+                    VStack(spacing: 0) {
+                        ScrollViewReader { proxy in
                             List(selection: $operation.selectedID) {
                                 ForEach(Array(operation.items.enumerated()), id: \.element.id) { index, item in
                                     HStack(spacing: 10) {
@@ -168,31 +167,32 @@ struct PDFOperationView: View {
                                         }
                                     }.padding(.vertical, 3).tag(item.id).id(item.id).help(item.sourceURL.path).listRowSeparator(.hidden)
                                 }
-                            }.listStyle(.inset).scrollContentBackground(.hidden).frame(height: 174).accessibilityLabel("PDF source files in page order")
+                            }.listStyle(.inset).scrollContentBackground(.hidden).frame(minHeight: 62, idealHeight: 174, maxHeight: .infinity).accessibilityLabel("PDF source files in page order")
                                 .onChange(of: operation.selectedIndex) { if let id = operation.selectedID { proxy.scrollTo(id) } }
-                            }
-                            Divider()
-                            OrderedListActions(count: operation.items.count, selection: operation.selectedIndex,
-                                               limit: PDFAssembly.maximumFiles, isAtPageLimit: operation.pageCount >= PDFAssembly.maximumPages,
-                                               add: operation.chooseFiles, move: operation.move, remove: operation.removeSelected)
-                        }.background(Color(nsColor: .controlBackgroundColor), in: .rect(cornerRadius: 10))
-                            .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.primary.opacity(0.1)) }
-                            .disabled(operation.busy)
-                        Text("\(operation.items.count) files · \(operation.pageCount) pages. Images fit A4; PDF pages keep their size.").font(.caption).foregroundStyle(.secondary)
-                    }
-                    if let output = operation.output {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Label("Created \(output.lastPathComponent)", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                            Text("\(operation.pageCount) pages · \(operation.items.count) source files").foregroundStyle(.secondary)
+                        }
+                        Divider()
+                        OrderedListActions(count: operation.items.count, selection: operation.selectedIndex,
+                                           limit: PDFAssembly.maximumFiles, isAtPageLimit: operation.pageCount >= PDFAssembly.maximumPages,
+                                           add: operation.chooseFiles, move: operation.move, remove: operation.removeSelected)
+                    }.background(Color(nsColor: .controlBackgroundColor), in: .rect(cornerRadius: 10))
+                        .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.primary.opacity(0.1)) }
+                        .disabled(operation.busy)
+                    Text("\(operation.items.count) files · \(operation.pageCount) pages. Images fit A4; PDF pages keep their size.").font(.caption).foregroundStyle(.secondary)
+                }
+                if let output = operation.output {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Label("Created \(output.lastPathComponent)", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                        Text("\(operation.pageCount) pages · \(operation.items.count) source files").foregroundStyle(.secondary)
+                        DialogDetails {
                             Text(output.deletingLastPathComponent().path).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
-                            HStack(spacing: 16) {
-                                ShowInFinderButton(url: output)
-                                Button("Open in Preview", action: operation.open).buttonStyle(.link)
-                            }
-                        }.modifier(DialogCard())
-                    }
-                }.frame(maxWidth: .infinity, alignment: .leading)
-            }.scrollBounceBehavior(.basedOnSize)
+                        }.frame(maxHeight: 100).fixedSize(horizontal: false, vertical: true)
+                        HStack(spacing: 16) {
+                            ShowInFinderButton(url: output)
+                            Button("Open in Preview", action: operation.open).buttonStyle(.link)
+                        }
+                    }.modifier(DialogCard())
+                }
+            }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             if operation.output == nil { DestinationRow(folder: operation.destination, change: operation.chooseDestination).disabled(operation.busy) }
             OperationFeedback(activity: operation.busy ? (operation.preparing ? "Preparing files…" : "Assembling PDF…") : nil,
                               stopping: operation.stopping, cancellation: operation.cancellation, error: operation.error)
