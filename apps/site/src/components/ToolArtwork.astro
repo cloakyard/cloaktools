@@ -1,39 +1,18 @@
 ---
-import GlassTray from './GlassTray.astro';
 import GlassSamples from './GlassSamples.astro';
-const samples = ['create', 'image', 'link'];
 ---
 <GlassSamples />
-<div class="tools-artwork air-artwork">
-  <div class="tools-scene" aria-hidden="true">
-    <GlassTray />
-    {samples.map(sample => (
-      <div class={`tool-paper paper-${sample}`}>
-        <svg viewBox="0 0 110 111" width="110" height="111"><use href={`#tool-sample-${sample}`} width="110" height="111"/></svg>
-      </div>
-    ))}
-    <GlassTray front />
-  </div>
+<div class="tools-artwork air-artwork air-composer">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="/composer/cloaktools-opening-dark.webp" />
+    <img src="/composer/cloaktools-opening-light.webp" alt="" width="1200" height="900" fetchpriority="high" />
+  </picture>
   <button class="air-artwork-replay" type="button" aria-label="Replay CloakTools animation" hidden />
 </div>
 <script>
-  import { mountAirArtwork } from '../../../../docs/air/artwork.mjs';
-  const root = document.querySelector<HTMLElement>('.tools-artwork');
-  if (root) {
-    const papers = [...root.querySelectorAll<HTMLElement>('.tool-paper')];
-    mountAirArtwork(root, {
-      settle() { /* CSS always renders the complete final arrangement. */ },
-      async run(animate: (entries: {element: Element; keyframes: Keyframe[]; options: KeyframeAnimationOptions}[]) => Promise<void>) {
-        await animate(papers.map((element, index) => ({
-          element,
-          keyframes: [
-            { transform: `translate(${(1-index)*86}%,18%) rotate(${(index-1)*3}deg) scale(.88)`, opacity: .25, offset: 0 },
-            { transform: `translate(${(1-index)*25}%,-7%) rotate(${(index-1)*12}deg) scale(1)`, opacity: 1, offset: .55 },
-            { transform: `translate(0,${index === 1 ? -3 : 9}px) rotate(${(index-1)*7}deg) scale(1)`, opacity: 1, offset: 1 },
-          ],
-          options: { duration: 2200, delay: index*130, easing: getComputedStyle(root).getPropertyValue('--air-ease-out').trim() },
-        })));
-      },
-    });
+  import { mountComposer } from '../../../../docs/air/composer.mjs';
+
+  for (const root of document.querySelectorAll<HTMLElement>('.tools-artwork')) {
+    mountComposer(root, 74, 2460);
   }
 </script>
