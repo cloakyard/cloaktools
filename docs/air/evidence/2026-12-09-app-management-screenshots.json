@@ -1,0 +1,46 @@
+{
+  "nativeSource": "dd097d627a87f20d83fefc5608d8cbc47ffade64",
+  "build": "arm64 Debug",
+  "system": "macOS 27.2.1",
+  "view": "App Management > Maintenance",
+  "captures": {
+    "light": {
+      "file": "assets/screenshots/workbench-light.png",
+      "pixels": [
+        2000,
+        1504
+      ],
+      "sha256": "abb779c47d095239d70be17e1c6d7af5ad2a93e76229d4b5e11f5a31739f1535"
+    },
+    "dark": {
+      "file": "assets/screenshots/workbench-dark.png",
+      "pixels": [
+        2000,
+        1504
+      ],
+      "sha256": "d2cc98e98e10c58d8053609f4079dadba34a8a74f543ac716e31fa38b2c75a8f"
+    }
+  },
+  "website": {
+    "engines": [
+      "Chrome",
+      "WebKit"
+    ],
+    "widths": [
+      390,
+      844,
+      768,
+      1280,
+      1440
+    ],
+    "themes": [
+      "light",
+      "dark"
+    ],
+    "verified": "Both source PNGs matched the built and decoded website images with their native aspect ratio.",
+    "publicRoutes": 7,
+    "linkLayoutStates": 1088,
+    "keyboardChecks": 432,
+    "browserErrors": 0
+  }
+}
