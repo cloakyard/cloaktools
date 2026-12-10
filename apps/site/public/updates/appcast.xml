@@ -10,6 +10,22 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         <language>en</language>
         <item>
             <title>0.7.0</title>
+            <pubDate>Thu, 10 Dec 2026 11:37:16 +0530</pubDate>
+            <sparkle:version>20261210.1</sparkle:version>
+            <sparkle:shortVersionString>0.7.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[# CloakTools 0.7.0 beta (build 20261210.1)
+
+**App Management** brings your Mac apps, Homebrew packages and App Store update checks into the Workbench. Search by package name or by a missing command, review installs and removals, and bring an existing app under Homebrew management when its cask matches. Maintenance shows available updates, storage use, cleanup previews and on-demand security advisories. You can also manage user services and transfer a package list with a Brewfile. App Store checks work without Homebrew and open Apple’s Updates page to install.
+
+**Smart Rename** uses Apple Intelligence on your Mac to suggest names for up to 32 files selected in Finder. Review and edit the suggestions, then apply the names you choose. In the Workbench, you can return to in-progress drafts, and review dialogs keep their actions visible while you scroll. The installer also carries the updated Cloakyard artwork.
+
+To update an existing installation, open **Settings → About → Check for Updates…**. For a first installation, download **CloakTools-v0.7.0-beta.20261210.1.dmg** and drag CloakTools to Applications. This beta requires Apple silicon and macOS 27 or later. It is ad hoc signed and unnotarized. The attached **SHA256SUMS.txt** covers the DMG and the signed Sparkle update ZIP. [Apple’s guidance for opening apps](https://support.apple.com/en-us/102445)
+]]></description>
+            <enclosure url="https://github.com/cloakyard/cloaktools/releases/download/v0.7.0-beta.20261210.1/CloakTools-20261210.1.zip" length="93096859" type="application/octet-stream" sparkle:edSignature="1R44x/RPgCOfbLnBReiTfoWB+Oj2HuxPNR2RSnJQ6R5u7NGvxbpXM9qRy4BR66SCfbRBitLMVLrnRGTNRWjgAQ=="/>
+        </item>
+        <item>
+            <title>0.7.0</title>
             <pubDate>Tue, 01 Dec 2026 22:13:39 +0530</pubDate>
             <sparkle:version>20261201.1</sparkle:version>
             <sparkle:shortVersionString>0.7.0</sparkle:shortVersionString>
@@ -59,6 +75,6 @@ The release candidate passed 252 core tests and 41 hosted app tests on macOS 27.
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: BfEt5R/HgkEm2vuTCwU4pRFjX/8GFZwSMbYVyIKHlrJ33O3GF0QJ5ZFMqhtS7LoiPyF0wOc3Np7rJL8AQEyVAw==
-length: 5345
+edSignature: KDNMnnRBqD/uP0WYZitdNpKlibW/ioRIFnSGfBsEq1xc0U9anqPmUV+AUmysMQ8uhJzdg6gTfMtrKLy0kJFuAg==
+length: 7440
 -->

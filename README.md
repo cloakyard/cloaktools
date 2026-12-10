@@ -21,9 +21,9 @@
 
 ## Overview
 
-A native macOS toolkit for creating files, preparing copies and opening links in the right app. Everyday tools are included; Developer Tools is an optional first-run choice. The SwiftUI app is separate from its Air website. The capture above shows Finder Tools in the Workbench, with separate native Settings.
+A native macOS toolkit for creating files, preparing copies and opening links in the right app. Everyday tools are included; Developer Tools is an optional first-run choice. The SwiftUI app is separate from its Air website. The capture above shows App Management in the Workbench.
 
-The [public beta](https://github.com/cloakyard/cloaktools/releases/tag/v0.7.0-beta.20261201.1) is **0.7.0, build 20261201.1**. Download the DMG from the release page or check for updates in About. See [release instructions](docs/RELEASE.md) for the signing boundary and [the usage guide](docs/USAGE.md) for every implemented workflow.
+The [public beta](https://github.com/cloakyard/cloaktools/releases/tag/v0.7.0-beta.20261210.1) is **0.7.0, build 20261210.1**. Download the DMG from the release page or check for updates in About. See [release instructions](docs/RELEASE.md) for the signing boundary and [the usage guide](docs/USAGE.md) for every implemented workflow.
 
 ## Features
 
@@ -41,9 +41,9 @@ The [public beta](https://github.com/cloakyard/cloaktools/releases/tag/v0.7.0-be
 
 The 0.7.0 beta adds **Generate Subtitles** for reviewed, multilingual SRT files, **Optimize Media** for mixed batches and an optional menu-bar launcher. See the [Clop parity record](docs/verification/CLOP-PARITY.md) for tested workflows and remaining gaps.
 
-The development build adds **Smart Rename** to the Finder context menu. Select files, review on-device Apple Intelligence suggestions, then apply the names in place. [Smart Rename guide](docs/USAGE.md#smart-rename-with-apple-intelligence)
+This beta adds **Smart Rename** to the Finder context menu. Select files, review on-device Apple Intelligence suggestions, then apply the names in place. [Smart Rename guide](docs/USAGE.md#smart-rename-with-apple-intelligence)
 
-The development Workbench also includes **App Management**. Open it to get the official Homebrew installer, search for and install packages, uninstall a selected formula or cask, update eligible packages, review storage and cleanup, or check installed formulae for security advisories. You can also check Mac App Store versions and open Apple’s Updates page, even without Homebrew installed. [App Management guide](docs/USAGE.md#app-management)
+In **App Management**, you can get the official Homebrew installer, search for and install packages, uninstall a selected formula or cask, update eligible packages, review storage and cleanup, or check installed formulae for security advisories. You can also check Mac App Store versions and open Apple’s Updates page, even without Homebrew installed. [App Management guide](docs/USAGE.md#app-management)
 
 ### Current boundaries
 
@@ -63,7 +63,7 @@ No accounts, analytics, cloud file processing, link prefetch or browsing-history
 
 ## Getting started
 
-Download the [beta DMG](https://github.com/cloakyard/cloaktools/releases/download/v0.7.0-beta.20261201.1/CloakTools-v0.7.0-beta.20261201.1.dmg) for **macOS 27 or later on Apple silicon**. Drag CloakTools to Applications. To build from source, install Xcode 27, CMake and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+Download the [beta DMG](https://github.com/cloakyard/cloaktools/releases/download/v0.7.0-beta.20261210.1/CloakTools-v0.7.0-beta.20261210.1.dmg) for **macOS 27 or later on Apple silicon**. Drag CloakTools to Applications. To build from source, install Xcode 27, CMake and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 
 ```sh
 brew install xcodegen cmake
@@ -110,7 +110,7 @@ The static website lives in [`apps/site`](apps/site/README.md), with its own ins
 
 ## Design and assets
 
-The website follows the complete portable [Air contract and product appendix](apps/site/DESIGN.md), with a pinned local Air 1.8.9 bundle. [Native design](NATIVE_DESIGN.md) preserves SwiftUI, SF Symbols and macOS conventions.
+The website follows the complete portable [Air contract and product appendix](apps/site/DESIGN.md), with a pinned local Air 1.9.1 bundle. [Native design](NATIVE_DESIGN.md) preserves SwiftUI, SF Symbols and macOS conventions.
 
 [Asset documentation](assets/README.md) owns the editable Icon Composer source, circular web mark, actual light/dark app captures and shared Air social card. On the landing page, a template, a pair of photo slides and a routed link fan onto an open frosted work tray with cobalt etching. The Finder chapters follow each file through creation, image preparation or link routing. Social metadata uses the same 1200 × 630 card recipe as CloakDrop and CloakRoll.
 

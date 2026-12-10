@@ -5,9 +5,9 @@ description: A small native core, a thin app, and an independent website.
 ---
 ## Source is available
 
-The [CloakTools source repository](https://github.com/cloakyard/cloaktools) includes the native app, this website, build instructions and verification records. Download the [public beta](https://github.com/cloakyard/cloaktools/releases/tag/v0.7.0-beta.20261201.1) or follow the [installation and source build guide](/install/).
+The [CloakTools source repository](https://github.com/cloakyard/cloaktools) includes the native app, this website, build instructions and verification records. Download the [public beta](https://github.com/cloakyard/cloaktools/releases/tag/v0.7.0-beta.20261210.1) or follow the [installation and source build guide](/install/).
 
-The app is written in Swift using SwiftUI, AppKit, FinderSync, Core Image, ImageIO, Vision, PDFKit and AVFoundation/AVKit. The app embeds Sparkle 2 for signed updates. The native package uses libwebp, and the app bundles local media codecs with corresponding source archives. Apple Speech and Translation handle subtitle generation on the Mac. The website is a separate static Astro build using a pinned local copy of **Cloakyard Air 1.8.3**.
+The app is written in Swift using SwiftUI, AppKit, FinderSync, Core Image, ImageIO, Vision, PDFKit and AVFoundation/AVKit. The app embeds Sparkle 2 for signed updates. The native package uses libwebp, and the app bundles local media codecs with corresponding source archives. Apple Speech and Translation handle subtitle generation on the Mac. The website is a separate static Astro build using a pinned local copy of **Cloakyard Air 1.9.1**.
 
 ## Project structure
 

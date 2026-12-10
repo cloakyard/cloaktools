@@ -4,7 +4,7 @@ This guide follows the public 0.7.0 beta Workbench. Commands run from the reposi
 
 **Small tasks. Less friction.** A native macOS toolkit in the Cloakyard family.
 
-Canonical website: [tools.cloakyard.com](https://tools.cloakyard.com). The [source repository](https://github.com/cloakyard/cloaktools) is available; the [public beta](https://github.com/cloakyard/cloaktools/releases/tag/v0.7.0-beta.20261201.1) includes the installer and checksums.
+Canonical website: [tools.cloakyard.com](https://tools.cloakyard.com). The [source repository](https://github.com/cloakyard/cloaktools) is available; the [public beta](https://github.com/cloakyard/cloaktools/releases/tag/v0.7.0-beta.20261210.1) includes the installer and checksums.
 
 ![CloakTools first-run tool choice](../assets/screenshots/tools-welcome-light.png)
 
@@ -85,7 +85,7 @@ Open **Settings** from the sidebar or with **⌘,**. General holds the tool choi
 
 ## App Management
 
-Choose **App Management** in the development Workbench sidebar, or search for **brew**. If Homebrew is missing, choose **Download Installer** and open **Homebrew.pkg** from your downloads. Return to CloakTools or choose **Check Again**.
+Choose **App Management** in the Workbench sidebar, or search for **brew**. If Homebrew is missing, choose **Download Installer** and open **Homebrew.pkg** from your downloads. Return to CloakTools or choose **Check Again**.
 
 Choose **Packages** to browse installed packages. Open the **All Types** menu beside the search field and choose **Formulae** or **Casks** to narrow the list. Type a name to search the catalog within that type, then choose **Install** beside a match. Clearing the search returns to installed packages of the selected type. The search and type stay selected when switching between Packages and Maintenance.
 
@@ -243,7 +243,7 @@ Folder outputs use an available numbered name if the requested name already exis
 
 ### Smart Rename with Apple Intelligence
 
-In the development build, select 1–32 regular files in the **CloakTools Files** workspace and right-click **Smart Rename…**. In other accessible folders use **Services → Smart Rename with CloakTools**. You can also choose files from **Finder Tools → Smart Rename** in the app.
+Select 1–32 regular files in the **CloakTools Files** workspace and right-click **Smart Rename…**. In other accessible folders use **Services → Smart Rename with CloakTools**. You can also choose files from **Finder Tools → Smart Rename** in the app.
 
 Choose **Suggest Names** to use Apple Intelligence on this Mac. You can enter a naming style such as “short names with hyphens.” The model uses the filename and, when available, a small image preview, an excerpt of text, or first-page PDF text. Other formats use the filename. If Apple Intelligence is off or its model is unavailable, the review explains why and supports manual edits.
 

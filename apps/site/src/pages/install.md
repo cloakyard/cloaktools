@@ -9,16 +9,16 @@ CloakTools targets **macOS 27 or later on Apple silicon**. Development requires 
 
 ## Install the public beta
 
-1. Download the [CloakTools 0.7.0 beta DMG](https://github.com/cloakyard/cloaktools/releases/download/v0.7.0-beta.20261201.1/CloakTools-v0.7.0-beta.20261201.1.dmg). The [release notes](https://github.com/cloakyard/cloaktools/releases/tag/v0.7.0-beta.20261201.1) include the build number and SHA-256 checksums.
+1. Download the [CloakTools 0.7.0 beta DMG](https://github.com/cloakyard/cloaktools/releases/download/v0.7.0-beta.20261210.1/CloakTools-v0.7.0-beta.20261210.1.dmg). The [release notes](https://github.com/cloakyard/cloaktools/releases/tag/v0.7.0-beta.20261210.1) include the build number and SHA-256 checksums.
 2. Open the disk image, drag CloakTools to Applications, eject the image and open the installed copy.
 3. This beta is ad-hoc signed and unnotarized. If macOS blocks first launch, review [Apple’s instructions](https://support.apple.com/en-us/102445) before choosing whether to open it.
 4. Choose **Settings → About → Check for Updates**. Automatic checks and downloads are optional. Future updates arrive through a signed feed.
 
 ## New in this beta
 
-Choose **File → Generate Subtitles…** to transcribe a recording on your Mac. Review the captions, add translation languages if needed, then export one SRT per language. macOS can download language models on first use.
+Open **App Management** in the Workbench to browse installed apps, manage Homebrew packages, review cleanup and check for App Store updates. A matching Homebrew cask can take over updates for an existing app after you review the match.
 
-Choose **File → Optimize Media…** to prepare smaller copies of images, PDFs, audio and video. Review the changes before saving. The menu-bar launcher and automatic clipboard and folder workflows are optional.
+Select files in the CloakTools Files workspace and choose **Smart Rename…** in Finder. Review suggestions from Apple Intelligence or type your own names. In other accessible folders, choose **Services → Smart Rename with CloakTools**.
 
 ## Build from source
 
@@ -43,7 +43,7 @@ Older installations keep Developer Tools On so their existing catalog stays avai
 
 ## Find your tools
 
-Choose **Finder Tools**, **Files & Templates**, **Images, PDFs & Media**, **Text & Sharing**, **Open Links**, or the optional **Developer Tools**. Each page groups related actions and describes what each tool produces. Press **⌘F** to reveal the search field and search across visible categories. “PDF” lists PDF assembly and page organization first. “Merge PDF” narrows it to assembly, which you can open with **⌘Return**. When several results match, choose the one you want.
+Choose **App Management**, **Finder Tools**, **Files & Templates**, **Images, PDFs & Media**, **Text & Sharing**, **Open Links**, or the optional **Developer Tools**. Each page groups related actions and describes what each tool produces. Press **⌘F** to reveal the search field and search across visible categories. “PDF” lists PDF assembly and page organization first. “Merge PDF” narrows it to assembly, which you can open with **⌘Return**. When several results match, choose the one you want.
 
 Select an action to open its editor. A Finder selection enters the review with its files already supplied. **Back (⌘[)** returns to the category or search results you came from. Choose **Resume** in the results or select the draft under **In Progress** to continue editing. Cancel, Close or Done releases that draft. A second incoming request for the same tool can open an independent review window.
 
