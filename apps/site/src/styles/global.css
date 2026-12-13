@@ -123,7 +123,11 @@ summary:focus-visible {
   font-size: var(--air-text-label);
 }
 .hero {
-  padding-top: var(--air-space-64);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--air-space-48);
+  align-items: center;
+  padding-block: var(--air-space-64) var(--air-space-32);
   text-align: start;
 }
 .hero h1 {
@@ -138,15 +142,6 @@ summary:focus-visible {
 }
 .hero-lead {
   max-width: 34rem;
-  margin: var(--air-space-24) 0 0;
-  color: var(--air-ink-secondary);
-  text-wrap: pretty;
-}
-.hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--air-space-12);
-  margin-top: var(--air-space-24);
 }
 .availability {
   margin-top: var(--air-space-16);
@@ -353,6 +348,8 @@ h3 {
     width: 24px;
   }
   .hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--air-space-16);
     padding-top: var(--air-space-32);
   }
   .hero h1 {
@@ -377,10 +374,19 @@ h3 {
   .hero h1 {
     margin-top: var(--air-space-12);
   }
-  .hero-lead,
-  .hero-actions {
-    margin-top: var(--air-space-16);
+  .wide-break {
+    display: none;
   }
+  @container (width > 40rem) {
+    .hero {
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: var(--air-space-16);
+    }
+  }
+}
+@media (max-height: 340px) and (orientation: landscape) {
+  .hero { padding-top: var(--air-space-8); }
+  .hero h1 { margin-top: var(--air-space-8); }
 }
 
 
@@ -392,10 +398,7 @@ h3 {
 .release-note { margin-top: var(--air-space-16); }
 @container (max-width: 40rem) { .wide-break { display: none; } }
 
-@container (min-width: 52rem) {
-  .hero { display: grid; grid-template-columns: 1fr 1.07fr; gap: var(--air-space-32); align-items: center; padding-block: clamp(64px, 8vw, 112px); }
-  .tools-artwork { margin: 0; }
-}
+.hero .tools-artwork { margin: 0; }
 .sample-rule { margin-top: var(--air-space-12); font-size: var(--air-text-label); }
 .sample-rule summary { width: fit-content; cursor: pointer; padding-block: var(--air-space-12); }
 .sample-rule dl { margin: 0; border-block-start: 1px solid var(--air-line); }

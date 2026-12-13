@@ -52,7 +52,7 @@
     "Spoken screen-reader acceptance",
     "Native release, signing and tool acceptance remain tracked separately"
   ],
-  "contractVersion": "1.9.1",
+  "contractVersion": "1.11.1",
   "viewCoverage": {
     "identity": [
       "36px mark",
@@ -165,7 +165,9 @@
       "validated": true,
       "evidence": [
         "docs/air/AUDIT-2026-11-17.md",
-        "docs/air/INTEGRATION-2026-11-17.md"
+        "docs/air/INTEGRATION-2026-11-17.md",
+        "docs/air/evidence/2026-12-13-refinement.md",
+        "docs/air/evidence/2026-12-13-cleanup.md"
       ]
     },
     {
@@ -274,7 +276,9 @@
         "docs/air/AUDIT-2026-11-17.md",
         "docs/air/INTEGRATION-2026-11-17.md",
         "docs/air/RETINA-WORKBENCH-2026-11-18.md",
-        "docs/air/landing-artwork-2026-12-04.md"
+        "docs/air/landing-artwork-2026-12-04.md",
+        "docs/air/evidence/2026-12-12-motion.md",
+        "docs/air/evidence/2026-12-13-ui.md"
       ],
       "notes": "The November 18 review covers new native light and dark product captures at 390, 820, 1280 and 1600 CSS pixels."
     },
@@ -341,7 +345,8 @@
       "validated": true,
       "evidence": [
         "docs/air/AUDIT-2026-11-17.md",
-        "docs/air/INTEGRATION-2026-11-17.md"
+        "docs/air/INTEGRATION-2026-11-17.md",
+        "docs/air/evidence/2026-12-12-motion.md"
       ]
     },
     {
@@ -352,7 +357,11 @@
       "validated": true,
       "evidence": [
         "docs/air/AUDIT-2026-11-17.md",
-        "docs/air/INTEGRATION-2026-11-17.md"
+        "docs/air/INTEGRATION-2026-11-17.md",
+        "docs/air/evidence/2026-12-12-motion.md",
+        "docs/air/evidence/2026-12-13-ui.md",
+        "docs/air/evidence/2026-12-13-refinement.md",
+        "docs/air/evidence/2026-12-13-cleanup.md"
       ]
     },
     {
@@ -366,7 +375,8 @@
         "docs/air/AUDIT-2026-11-17.md",
         "docs/air/INTEGRATION-2026-11-17.md",
         "docs/air/landing-artwork-2026-12-04.md",
-        "docs/air/evidence/recovery-layout-2026-12-04.json"
+        "docs/air/evidence/recovery-layout-2026-12-04.json",
+        "docs/air/evidence/2026-12-13-ui.md"
       ]
     },
     {
