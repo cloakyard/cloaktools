@@ -7,14 +7,14 @@ import ToolArtwork from '../components/ToolArtwork.astro';
 ---
 <Base>
   <main id="main" tabindex="-1">
-    <section class="hero frame" aria-labelledby="hero-title">
+    <section class="hero frame air-hero" aria-labelledby="hero-title">
       <div>
         <p class="eyebrow">A few useful tools, at home on your Mac.</p>
         <h1 id="hero-title">Small tasks.<span>Less friction.</span></h1>
-        <p class="hero-lead">Create a file. Prepare an image. Open a link.<br class="wide-break"/> The little things, right where you need them.</p>
-        <div class="hero-actions">
+        <p class="hero-lead air-hero-lead">Create a file. Prepare an image. Open a link.<br class="wide-break"/> The little things, right where you need them.</p>
+        <div class="hero-actions air-hero-actions">
           <a class="air-button air-button--primary" href="#download"><Icon name="download" size={18}/>Get CloakTools</a>
-          <a class="air-button air-button--quiet" href="#product">Explore features <Icon name="arrow" size={16}/></a>
+          <a class="air-button air-button--quiet" href="#product" data-air-arrow="right">Explore features <Icon name="arrow" size={16}/></a>
         </div>
         <p class="availability">macOS 27 or later · Apple silicon only<span>Free · Public beta</span></p>
       </div>
