@@ -38,7 +38,7 @@ node ../../scripts/check-readmes.mjs
 
 Verification runs standalone Air integrity/portability checks, Astro diagnostics, builds seven routes, checks navigation/anchors/assets, complete reading contents, landmarks, metadata, pinned Air hashes and the shared OG image. Browser acceptance additionally covers every route at the Air viewport matrix, both themes, keyboard focus, native menu/contents behavior, zoom, reduced motion, forced colors and no JavaScript. The [dated audit](../../docs/air/AUDIT-2026-11-17.md) distinguishes measured checks from runtime limits.
 
-The unused-code audit is `npx --yes knip@6.55.0` from this directory. Its explicit `Reading.astro` entry is used by Markdown frontmatter; shared Air reference modules are standalone authoring assets, not runtime dependencies.
+The unused-code audit is `npx --yes knip@6.59.0` from this directory. Its explicit `Reading.astro` entry is used by Markdown frontmatter; shared Air reference modules are standalone authoring assets, not runtime dependencies.
 
 ## Design and assets
 
